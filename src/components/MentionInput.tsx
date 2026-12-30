@@ -1,0 +1,78 @@
+import { faPaperPlaneTop, faStop } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Button } from "./ui/button";
+import { Textarea } from "./ui/textarea";
+
+const SHOWN = 7;
+
+type Props = { classes: string[]; isBusy: boolean; onSend: (text: string) => void; onStop: () => void };
+
+// the box to write in; typing @ lists the classes
+export function MentionInput({ classes, isBusy, onSend, onStop }: Props) {
+    const [text, setText] = useState("");
+    const [caret, setCaret] = useState(0);
+    const [active, setActive] = useState(0);
+    const [isClosed, setIsClosed] = useState(false);
+    const ref = useRef<HTMLTextAreaElement>(null);
+
+    const typed = /(?:^|[\s(])@([\p{L}\p{N}_$]*)$/u.exec(text.slice(0, caret))?.[1];
+    const found = typed === undefined || isClosed ? [] : classes
+        .filter((c) => c.toLowerCase().includes(typed.toLowerCase()))
+        .sort((a, b) => Number(b.toLowerCase().startsWith(typed.toLowerCase())) - Number(a.toLowerCase().startsWith(typed.toLowerCase())))
+        .slice(0, SHOWN);
+    const at = Math.min(active, found.length - 1);
+
+    // React puts the caret at the end after a change, so it is set again
+    const wanted = useRef<number>(undefined);
+    useLayoutEffect(() => {
+        if (wanted.current === undefined) return;
+        ref.current!.setSelectionRange(wanted.current, wanted.current);
+        wanted.current = undefined;
+    });
+
+    const insert = (name: string) => {
+        const start = caret - typed!.length;
+        wanted.current = start + name.length + 1;
+        setText(`${text.slice(0, start)}${name} ${text.slice(caret)}`);
+        setCaret(wanted.current);
+        ref.current!.focus();
+    };
+    const send = () => {
+        if (!text.trim() || isBusy) return;
+        onSend(text.trim());
+        setText("");
+        setCaret(0);
+    };
+    const onKeyDown = (e: React.KeyboardEvent) => {
+        if (e.nativeEvent.isComposing) return;
+        if (found.length) {
+            const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+            if (step) { e.preventDefault(); return setActive((at + step + found.length) % found.length); }
+            if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); return insert(found[at]!); }
+            if (e.key === "Escape") { e.stopPropagation(); return setIsClosed(true); }
+        }
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+    };
+
+    return (
+        <form onSubmit={(e) => { e.preventDefault(); send(); }} className="relative flex items-end gap-2 p-3">
+            {found.length > 0 && (
+                <ul id="mentions" role="listbox" aria-label="Classes" className="absolute inset-x-3 bottom-full mb-1 rounded-md border bg-background p-1 shadow-lg">
+                    {found.map((name, i) => (
+                        <li key={name} id={`mention-${i}`} role="option" aria-selected={i === at}
+                            onMouseDown={(e) => { e.preventDefault(); insert(name); }} onMouseEnter={() => setActive(i)}
+                            className="cursor-pointer truncate rounded px-2 py-1 font-mono text-sm aria-selected:bg-violet-100 aria-selected:text-violet-800">@{name}</li>
+                    ))}
+                </ul>
+            )}
+            <Textarea ref={ref} aria-label="Message" value={text} rows={1} maxLength={4000} placeholder="Ask, or type @ to pick a class" className="max-h-40 min-h-9"
+                role="combobox" aria-expanded={found.length > 0} aria-controls="mentions" aria-activedescendant={found.length ? `mention-${at}` : undefined}
+                onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setActive(0); setIsClosed(false); }}
+                onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKeyDown} />
+            {isBusy
+                ? <Button type="button" size="icon" variant="outline" aria-label="Stop" title="Stop" onClick={onStop}><FontAwesomeIcon icon={faStop} /></Button>
+                : <Button type="submit" size="icon" aria-label="Send" title="Send" disabled={!text.trim()} className="bg-violet-600 hover:bg-violet-700"><FontAwesomeIcon icon={faPaperPlaneTop} /></Button>}
+        </form>
+    );
+}

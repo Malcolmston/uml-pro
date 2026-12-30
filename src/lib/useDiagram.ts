@@ -1,0 +1,54 @@
+import { useEffect, useState } from "react";
+import { dropEmptyHosts } from "./edit";
+import { carryOffsets, type Offsets } from "./layout";
+import { load, type Saved } from "./saved";
+import type { Diagram } from "./uml";
+
+const LIMIT = 100; // undo steps
+
+// "gesture" is the drag that made "now", so that one drag is one undo step
+type History = { past: Saved[]; now: Saved; future: Saved[]; gesture?: object };
+
+const push = ({ past, now }: History, next: Saved, gesture?: object): History =>
+    ({ past: [...past, now].slice(-LIMIT), now: next, future: [], gesture });
+
+// the diagram and where its boxes were dragged, with undo, kept in this browser under "key" between visits
+export function useDiagram(key: string, initial: Diagram) {
+    const [history, setHistory] = useState<History>(() => ({ past: [], now: load(key) ?? { diagram: initial, offsets: {} }, future: [] }));
+    const { now, past, future } = history;
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(key, JSON.stringify(now));
+        } catch { /* storage is full or turned off; the diagram still works */ }
+    }, [key, now]);
+
+    return {
+        ...now,
+        canUndo: past.length > 0,
+        canRedo: future.length > 0,
+        // "renamed" is a class whose name the edit changes
+        change: (edit: (diagram: Diagram) => Diagram, renamed?: { from: string; to: string }) => setHistory((h) => {
+            const before = h.now.diagram;
+            const diagram = dropEmptyHosts(edit(before));
+            if (JSON.stringify(diagram) === JSON.stringify(before)) return h;
+            return push(h, { diagram, offsets: carryOffsets(before, diagram, h.now.offsets, renamed) });
+        }),
+        // the diagram and the positions at once, as one undo step
+        replace: (next: Saved) => setHistory((h) => push(h, { ...next, diagram: dropEmptyHosts(next.diagram) })),
+        setOffsets: (edit: (offsets: Offsets) => Offsets, gesture?: object) => setHistory((h) => {
+            const offsets = edit(h.now.offsets);
+            if (offsets === h.now.offsets) return h;
+            const next = { ...h.now, offsets };
+            return gesture && h.gesture === gesture ? { ...h, now: next } : push(h, next, gesture);
+        }),
+        undo: () => setHistory((h) => {
+            const last = h.past.at(-1);
+            return last ? { past: h.past.slice(0, -1), now: last, future: [h.now, ...h.future] } : h;
+        }),
+        redo: () => setHistory((h) => {
+            const [next, ...rest] = h.future;
+            return next ? { past: [...h.past, h.now], now: next, future: rest } : h;
+        }),
+    };
+}

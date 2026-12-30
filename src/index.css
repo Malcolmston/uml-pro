@@ -1,0 +1,31 @@
+@import "../styles/globals.css";
+
+@layer base {
+  :root {
+    @apply font-sans;
+  }
+
+  body {
+    @apply m-0 bg-background text-foreground;
+  }
+}
+
+/* gray squared paper that scrolls with the diagram */
+:root {
+  --diagram: #f3f4f6;
+}
+
+.diagram-grid {
+  background-color: var(--diagram);
+  background-size: 20px 20px;
+  background-attachment: local;
+  background-image: linear-gradient(to right, #e2e5ea 1px, transparent 1px), linear-gradient(to bottom, #e2e5ea 1px, transparent 1px);
+}
+
+@media (prefers-reduced-motion) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+  }
+}

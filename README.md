@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UML Pro
 
-## Getting Started
+Draw class diagrams, import code, and generate code in 12 languages: Java, Kotlin, TypeScript, JavaScript, Python, C#, C++, Go, Rust, Swift, PHP and Ruby.
 
-First, run the development server:
+## Run it
+
+Put your Font Awesome package token in `.env` as `AUTH_TOKEN=...`, then:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
+bun dev          # http://localhost:3000, with /dashboard and /editor
+bun test
+bun run build    # the pages, in dist/
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## The AI assistant
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The AI button in the editor uses [Vercel AI Gateway](https://vercel.com/docs/ai-gateway). On Vercel it signs in by itself. To use it on your own computer, make a key in the Vercel dashboard under AI Gateway and put it in `.env` as `AI_GATEWAY_API_KEY=...`. `AI_GATEWAY_MODEL` picks another model.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+There is no sign-in, so anyone who can open the site can use the assistant. Set a budget for the project under AI Gateway before the site is public.
 
-## Learn More
+`bun run build:vercel` puts everything Vercel needs, with the assistant's function, in `.vercel/output`.
 
-To learn more about Next.js, take a look at the following resources:
+## Where things are
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `src/index.html`, `src/dashboard.html`, `src/site`: the home page and the dashboard
+- `src/editor.html`, `src/App.tsx`: the editor
+- `src/assistant`: the AI assistant; its instructions and quick actions are in `prompts/`
+- `src/components`: the toolbar, diagram, dialogs and code editor
+- `src/lib`: the diagram model, layout, undo and saving
+- `src/lib/languages`: one code generator per language
+- `src/lib/importers`: one code reader per language, on top of tree-sitter
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+To add a language, add a generator and an importer, list them in the two `index.ts` files, and `bun test` checks that code survives a round trip.
