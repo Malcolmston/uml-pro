@@ -1,3 +1,5 @@
+import { AccountTab } from "./AccountTab";
+
 // the name and the folder tabs at the top of a page
 export const Header = ({ tabs }: { tabs: [label: string, href: string][] }) => (
     <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8">
@@ -9,6 +11,7 @@ export const Header = ({ tabs }: { tabs: [label: string, href: string][] }) => (
                     {label}
                 </a>
             ))}
+            <AccountTab />
         </nav>
     </header>
 );

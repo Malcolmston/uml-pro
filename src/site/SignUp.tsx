@@ -1,0 +1,42 @@
+import { useState } from "react";
+import { account } from "@/accounts/client";
+import { Field } from "@/components/Field";
+import { Input } from "@/components/ui/input";
+import { AccountPage } from "./AccountPage";
+import { GoogleButton } from "./GoogleButton";
+
+// makes an account, or asks for what Google doesn't tell us after someone's first sign-in with it
+export function SignUp() {
+    const { data: session } = account.useSession();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const finishing = !!session && !session.user.username;
+
+    const save = async (data: FormData) => {
+        setBusy(true);
+        const username = String(data.get("username")).trim();
+        const age = Number(data.get("age"));
+        const { error } = finishing
+            ? await account.updateUser({ username, age })
+            // the server fills in the address, see accounts/auth.ts
+            : await account.signUp.email({ name: String(data.get("name")), username, age, password: String(data.get("password")), email: "" });
+        if (!error) return location.assign("/dashboard");
+        setError(error.message ?? "That didn't work. Try again.");
+        setBusy(false);
+    };
+
+    return (
+        <AccountPage title={finishing ? "Finish your account" : "Create an account"} button={finishing ? "Finish" : "Create account"}
+            text={finishing ? "Pick a username and tell us your age." : "Your projects stay in this browser for now."}
+            busy={busy} error={error} onSubmit={save}
+            after={!finishing && <>
+                <GoogleButton onError={setError} />
+                <p className="mt-6 text-sm text-slate-600">Have an account? <a href="/signin" className="font-semibold text-slate-900 underline underline-offset-4">Sign in</a></p>
+            </>}>
+            {!finishing && <Field label="Name"><Input name="name" required maxLength={80} autoComplete="name" /></Field>}
+            <Field label="Age"><Input name="age" type="number" inputMode="numeric" required min={13} max={120} /></Field>
+            <Field label="Username"><Input name="username" required minLength={3} maxLength={30} pattern="\w+" title="Letters, numbers and underscores" autoComplete="username" autoCapitalize="none" spellCheck={false} /></Field>
+            {!finishing && <Field label="Password"><Input name="password" type="password" required minLength={8} maxLength={128} placeholder="At least 8 characters" autoComplete="new-password" /></Field>}
+        </AccountPage>
+    );
+}

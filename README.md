@@ -8,7 +8,7 @@ Put your Font Awesome package token in `.env` as `AUTH_TOKEN=...`, then:
 
 ```bash
 bun install
-bun dev          # http://localhost:3000, with /dashboard and /editor
+bun dev          # http://localhost:3000, with /dashboard, /editor, /signin and /signup
 bun test
 bun run build    # the pages, in dist/
 ```
@@ -17,12 +17,23 @@ bun run build    # the pages, in dist/
 
 The AI button in the editor uses [Vercel AI Gateway](https://vercel.com/docs/ai-gateway). On Vercel it signs in by itself. To use it on your own computer, make a key in the Vercel dashboard under AI Gateway and put it in `.env` as `AI_GATEWAY_API_KEY=...`. `AI_GATEWAY_MODEL` picks another model.
 
-There is no sign-in, so anyone who can open the site can use the assistant. Set a budget for the project under AI Gateway before the site is public.
+The assistant doesn't ask people to sign in, so anyone who can open the site can use it. Set a budget for the project under AI Gateway before the site is public.
 
-`bun run build:vercel` puts everything Vercel needs, with the assistant's function, in `.vercel/output`.
+`bun run build:vercel` puts everything Vercel needs, with the functions, in `.vercel/output`.
+
+## Accounts
+
+People sign up with a name, age, username and password, using [Better Auth](https://better-auth.com) and Postgres. Accounts don't hold projects yet. Put these in `.env`, or in the Vercel project:
+
+- `DATABASE_URL`: the Postgres database. Run `bun run migrate` once, and again after changing `src/accounts/auth.ts`
+- `BETTER_AUTH_SECRET`: a long random text, from `openssl rand -base64 32`
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: optional, they turn on the Google button. The OAuth client needs the redirect address `/api/auth/callback/google` for each site, such as `https://www.umlpro.app/api/auth/callback/google`
+
+There is no email for people who sign up with a username, so a forgotten password can't be reset.
 
 ## Where things are
 
+- `src/accounts`: sign-up and sign-in
 - `src/index.html`, `src/dashboard.html`, `src/site`: the home page and the dashboard
 - `src/editor.html`, `src/App.tsx`: the editor
 - `src/assistant`: the AI assistant; its instructions and quick actions are in `prompts/`

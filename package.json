@@ -7,6 +7,7 @@
     "dev": "bun --hot src/index.ts",
     "start": "NODE_ENV=production bun src/index.ts",
     "build": "bun run build.ts",
+    "migrate": "bun run migrate.ts",
     "build:vercel": "bun run build.ts && bun run build-vercel.ts"
   },
   "dependencies": {
@@ -19,9 +20,11 @@
     "@radix-ui/react-slot": "^1.2.3",
     "ace-builds": "^1.45.2",
     "ai": "^7.1.23",
+    "better-auth": "^1.7.32",
     "bun-plugin-tailwind": "^0.1.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "pg": "^8.23.1",
     "react": "^19",
     "react-dom": "^19",
     "tailwind-merge": "^3.3.1",
@@ -31,9 +34,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/bun": "latest",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/bun": "latest",
     "tailwindcss": "^4.1.11"
   }
 }
