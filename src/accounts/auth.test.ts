@@ -147,3 +147,20 @@ test("Apple OAuth uses only app callback, identity scopes and opaque state",asyn
     expect(url.searchParams.get("state")).toBeTruthy();
     expect(url.href).not.toContain("test-only-secret");
 });
+
+test("passkey setup requires a fresh login and works after signing in again",async()=>{
+    const {db,auth,post}=start();
+    const options=(cookie:string)=>auth.handler(new Request("http://localhost:3000/api/auth/passkey/generate-register-options",{
+        headers:{host:"localhost:3000",origin:"http://localhost:3000",cookie},
+    }));
+    const old=await post("/sign-up/email",person);
+    Object.assign(db.session[0]!,{createdAt:new Date(Date.now()-25*3600000)});
+    const rejected=await options(old.cookie);
+    expect(rejected.status).toBe(403);
+    expect((await rejected.json()).code).toBe("SESSION_NOT_FRESH");
+    const again=await post("/sign-in/username",{username:person.username,password:person.password},old.cookie);
+    expect(again.status).toBe(200);
+    const result=await options(again.cookie);
+    expect(result.status).toBe(200);
+    expect((await result.json()).authenticatorSelection).toMatchObject({residentKey:"required",userVerification:"required"});
+});

@@ -4,8 +4,8 @@ import { protectedPage, authenticatedChat } from "./access";
 const request = (path: string, method = "GET") => new Request("https://www.umlpro.app" + path, { method });
 const signedOut = async () => null;
 const signedIn = async () => ({ user: { id: "user" } });
-test("dashboard and project editor require a session, demo remains public", async () => {
-    for (const [page, url] of [["account", "/account"], ["dashboard", "/dashboard?new"], ["editor", "/editor?project=abc"], ["editor", "/editor?demo&project=abc"]] as const) {
+test("the account, dashboard and all editor URLs require a session", async () => {
+    for (const [page, url] of [["account", "/account"], ["dashboard", "/dashboard?new"], ["editor", "/editor?project=abc"], ["editor", "/editor?demo"], ["editor", "/editor?demo&project=abc"]] as const) {
         const denied = await protectedPage(request(url), page, "private", signedOut);
         expect(denied.status).toBe(302);
         expect(denied.headers.get("location")).toBe("/signin?next=" + encodeURIComponent(url));
@@ -14,7 +14,6 @@ test("dashboard and project editor require a session, demo remains public", asyn
         expect(await allowed.text()).toBe("private");
         expect(allowed.headers.get("cache-control")).toContain("no-store");
     }
-    expect((await protectedPage(request("/editor?demo"), "editor", "demo", signedOut)).status).toBe(200);
 });
 test("auth errors fail closed and chat is not available anonymously", async () => {
     const broken = async () => { throw new Error("Unavailable"); };

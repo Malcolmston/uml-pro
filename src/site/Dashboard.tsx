@@ -9,7 +9,6 @@ import { listCloud, createCloud, getCloud, projectAction } from "@/projects/clie
 import { blankSnapshot, type CloudProject } from "@/projects/contracts";
 import { ProjectManageDialog } from "./ProjectManageDialog";
 import { Header } from "./Header";
-import { LinkButton } from "./LinkButton";
 import { Page } from "./Page";
 import { ProjectCard } from "./ProjectCard";
 import { ProjectDialog } from "./ProjectDialog";
@@ -51,13 +50,12 @@ export function Dashboard() {
     const importBrowser=()=>void run(async()=>{for(const p of oldProjects){await createCloud(p.name.slice(0,80)||"Untitled project",p.description.slice(0,200),openProject(userId,p.id)??blankSnapshot,p.id);} });
     return (
         <Page>
-            <Header tabs={[["Workspace", "/dashboard"], ["Demo", "/editor?demo"]]} />
+            <Header tabs={[["Workspace", "/dashboard"], ["Account", "/account"]]} />
             <main className="workspace-layout">
                 <aside className="workspace-sidebar" aria-label="Workspace navigation">
                     <p>WORKSPACE</p>
                     <a href="/dashboard" aria-current="page" className="workspace-active"><span aria-hidden="true">▦</span> My projects <span className="workspace-count">{projects.length}</span></a>
                     <a href="/account#billing"><span aria-hidden="true">◉</span> AI plans &amp; credits</a>
-                    <a href="/editor?demo"><span aria-hidden="true">◇</span> Example diagram</a>
                     <button className="site-button site-button-outline mt-4 w-full" onClick={() => setDialog({})}><FontAwesomeIcon icon={faPlus} /> New project</button>
                     <div className="workspace-storage"><strong>Cloud workspace</strong><p>Save privately to your account, access diagrams across devices, and manage sharing.</p></div>
                 </aside>
@@ -80,7 +78,7 @@ export function Dashboard() {
                     {deleted && <div role="status" className="workspace-toast">Deleted {deleted.name}. <button type="button" onClick={restore}>Undo</button></div>}
                     {oldProjects.length>0&&<div className="workspace-toast">Found {oldProjects.length} previous browser project(s). Import copies without deleting your originals. <button type="button" disabled={busy} onClick={importBrowser}>Import browser projects</button></div>}
                     {loading?<p role="status" className="py-10">Loading cloud projects…</p>:projects.length === 0 ? (
-                        <div className="workspace-empty"><div className="workspace-empty-icon" aria-hidden="true">◇</div><h2>Create your first project</h2><p>Start with a blank diagram, then add classes, connect relationships or import existing source code.</p><button className="site-button site-button-primary" onClick={() => setDialog({})}><FontAwesomeIcon icon={faPlus} /> New project</button><LinkButton href="/editor?demo" outline>Explore sample</LinkButton></div>
+                        <div className="workspace-empty"><div className="workspace-empty-icon" aria-hidden="true">◇</div><h2>Create your first project</h2><p>Start with a blank diagram, then add classes, connect relationships or import existing source code.</p><button className="site-button site-button-primary" onClick={() => setDialog({})}><FontAwesomeIcon icon={faPlus} /> New project</button></div>
                     ) : shown.length === 0 ? <div className="workspace-empty"><h2>No matching projects</h2><p>Try another search term.</p><button onClick={() => setSearch("")} className="site-button site-button-outline">Clear search</button></div> : (
                         <><p className="workspace-results">{shown.length} {shown.length === 1 ? "project" : "projects"}</p><ul className="workspace-projects" data-view={view}>{shown.map(p => <ProjectCard key={p.id} project={p} onEdit={() => setDialog({ project: p })} onCopy={() => copy(p)} onDelete={() => remove(p)} onManage={()=>setManage(p)} busy={busy} />)}</ul></>
                     )}

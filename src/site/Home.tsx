@@ -28,7 +28,7 @@ export function Home() {
                         <p className="hero-eyebrow"><span /> The UML workspace for developers</p>
                         <h1>Design software.<br /><span>See the whole system.</span></h1>
                         <p>Shape your architecture on an interactive canvas. Import real source code, model relationships, and generate code without leaving your flow.</p>
-                        <div className="hero-actions"><LinkButton href="/dashboard?new">Start a project <span aria-hidden="true">→</span></LinkButton><LinkButton href="/editor?demo" outline>Explore the demo</LinkButton></div>
+                        <div className="hero-actions"><LinkButton href="/dashboard?new">Start a project <span aria-hidden="true">→</span></LinkButton></div>
                         <p className="hero-detail">12 languages · Class diagrams · Source import</p>
                     </div>
                     <div className="hero-preview">
@@ -45,11 +45,11 @@ export function Home() {
                     <div className="feature-grid">{features.map(f => <article key={f.title} className="feature-card"><span className="feature-icon"><FontAwesomeIcon icon={f.icon}/></span><h3>{f.title}</h3><p>{f.text}</p></article>)}</div>
                 </section>
                 <section id="code" className="site-section code-section">
-                    <div className="code-copy"><h2>From diagram to source.</h2><p>Switch between languages to see the same class in code. Use the editor to generate implementation scaffolding from your own models.</p><LinkButton href="/editor?demo" outline>Try code generation</LinkButton></div>
+                    <div className="code-copy"><h2>From diagram to source.</h2><p>Switch between languages to see the same class in code. Use the editor to generate implementation scaffolding from your own models.</p></div>
                     <div className="code-preview"><CodeSample /></div>
                 </section>
                 <section id="pricing" className="site-section public-plans"><div className="section-heading"><div><h2>Choose your plan</h2><p>Every plan includes the UML workspace. Choose how much AI credit you need each month.</p></div></div><PricingCards /></section>
-                <section className="site-section"><div className="landing-cta"><div><h2>Start with a blank canvas.</h2><p>Sign in to create your own workspace or try the public demo.</p></div><LinkButton href="/signup">Create account →</LinkButton></div></section>
+                <section className="site-section"><div className="landing-cta"><div><h2>Start with a blank canvas.</h2><p>Sign in to create your own workspace.</p></div><LinkButton href="/signup">Create account →</LinkButton></div></section>
             </main>
         </Page>
     );

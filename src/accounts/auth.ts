@@ -1,5 +1,6 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from "better-auth/api";
+import {freshAgeSeconds} from "./passkeys";
 import {passkey} from "@better-auth/passkey";
 import {twoFactor} from "better-auth/plugins/two-factor";
 import { username } from "better-auth/plugins/username";
@@ -28,11 +29,12 @@ function check<T>(schema: z.ZodType<T>, body: unknown): T {
 }
 
 const passkeyOrigin = VERCEL ? (process.env.VERCEL_ENV === "production" ? "https://www.umlpro.app" : "https://dev.umlpro.app") : "http://localhost:3000";
-export const passkeyConfig = { rpID: new URL(passkeyOrigin).hostname, origin: passkeyOrigin, rpName: "UML Pro", authenticatorSelection: { userVerification: "required" as const } };
+export const passkeyConfig = { rpID: new URL(passkeyOrigin).hostname, origin: passkeyOrigin, rpName: "UML Pro", authenticatorSelection: { residentKey: "required" as const, userVerification: "required" as const } };
 
 export const makeAuth = (database: BetterAuthOptions["database"], googleProvider = google, appleProvider = apple, mail:Recovery|undefined=recovery) => betterAuth({
     database,
     baseURL: { allowedHosts: hosts },
+    session: {freshAge:freshAgeSeconds},
     emailAndPassword: { enabled: true, ...(mail?{
         resetPasswordTokenExpiresIn:900,revokeSessionsOnPasswordReset:true,
         sendResetPassword:async({user,token})=>{if(user.emailVerified&&realEmail(user.email))try{await mail.send("reset",user.email,mail.origin+"/signin#reset="+encodeURIComponent(token));}catch{console.error("Recovery email delivery failed");}},

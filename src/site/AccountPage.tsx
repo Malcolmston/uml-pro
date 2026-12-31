@@ -8,7 +8,7 @@ export function AccountPage({ title, text, button, busy, error, onSubmit, childr
     const submit = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); onSubmit(new FormData(e.currentTarget)); };
     return (
         <Page>
-            <Header tabs={[["Home", "/"], ["Demo", "/editor?demo"]]} />
+            <Header tabs={[["Home", "/"]]} />
             <main className="auth-layout">
                 <aside className="auth-aside">
                     <div className="auth-art" aria-hidden="true"><span>Project</span><i/><span>Diagram</span><i/><span>Class</span></div>

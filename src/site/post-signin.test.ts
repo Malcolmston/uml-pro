@@ -22,3 +22,14 @@ test("social sign-in uses same-origin dashboard and preserves onboarding return 
         expect(new URL(urls.errorCallbackURL).searchParams.has("error")).toBe(true);
     }
 });
+
+import {needsRecentLogin,passkeyReauthPath,passkeyReturn} from "../accounts/passkeys";
+test("passkey reauthentication returns to security and preserves its hash",()=>{
+    const link=new URL(passkeyReauthPath(),"https://www.umlpro.app");
+    expect(postSignInPath(link.search)).toBe(passkeyReturn);
+    expect(link.searchParams.get("reauth")).toBe("passkey");
+    expect(socialCallbacks(link.origin,passkeyReturn).callbackURL).toBe("https://www.umlpro.app/account#security");
+    const date=new Date("2026-12-01T00:00:00Z");
+    expect(needsRecentLogin(date,date.getTime()+86400000)).toBe(true);
+    expect(needsRecentLogin(date.toISOString(),date.getTime()+1000)).toBe(false);
+});

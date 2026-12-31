@@ -1,4 +1,5 @@
 import { useEffect,useState } from "react";
+import {passkeyReturn} from "@/accounts/passkeys";
 import { account } from "@/accounts/client";
 import { Field } from "@/components/Field";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,7 @@ import { AppleButton } from "./AppleButton";
 import { postSignInPath, signupPath } from "./post-signin";
 
 const next = postSignInPath(location.search);
+const reauth=next===passkeyReturn&&new URLSearchParams(location.search).get("reauth")==="passkey";
 const cameBack = new URLSearchParams(location.search).has("error");
 
 const resetToken=new URLSearchParams(location.hash.slice(1)).get("reset");
@@ -47,7 +49,7 @@ function NormalSignIn() {
     const [recovery,setRecovery]=useState(false);
     useEffect(()=>{fetch("/api/auth/options",{cache:"no-store"}).then(r=>r.ok?r.json() as Promise<{passkey?:boolean;recovery?:boolean}>:{} as {passkey?:boolean;recovery?:boolean}).then(o=>{setPasskeyReady(o.passkey===true&&!!window.PublicKeyCredential);setRecoveryReady(o.recovery===true);}).catch(()=>{});},[]);
     useEffect(() => {
-        if (!isPending && session && !busy) location.replace(session.user.username ? next : signupPath(next));
+        if (!reauth && !cameBack && !isPending && session && !busy) location.replace(session.user.username ? next : signupPath(next));
     }, [session, isPending, busy]);
     const signIn=async(data:FormData)=>{
         setBusy(true);setError("");
@@ -71,7 +73,7 @@ function NormalSignIn() {
         setBusy(true);setError("");
         try{
             const {error}=await account.signIn.passkey();
-            if(error)throw Error(error.message||"Passkey sign-in failed.");
+            if(error)throw Error("code" in error&&(error.code==="AUTH_CANCELLED"||error.code==="ERROR_CEREMONY_ABORTED")?"No passkey selected. Try again or sign in another way and add a passkey in Account settings.":error.message||"Passkey sign-in failed.");
             location.replace(next);
         }catch(e){setError(e instanceof Error?e.message:"Passkey sign-in failed.");}finally{setBusy(false);}
     };
@@ -79,7 +81,7 @@ function NormalSignIn() {
         after={<div className="mt-4 grid gap-2"><button className="underline text-sm" disabled={busy} type="button" onClick={()=>{setRecovery(!recovery);setError("");}}>{recovery?"Use authenticator code":"Use a recovery code"}</button><button type="button" disabled={busy} className="text-sm underline" onClick={()=>{setVerify(false);setError("");}}>Back to sign in</button></div>}>
         <Field label={recovery?"Recovery code":"Authenticator code"}><Input key={String(recovery)} name="code" autoComplete="one-time-code" required inputMode={recovery?"text":"numeric"} pattern={recovery?undefined:"[0-9]{6}"} maxLength={recovery?64:6}/></Field>
     </AccountPage>;
-    return <AccountPage title="Sign in" text="Welcome back." button="Sign in" busy={busy} error={error} onSubmit={signIn}
+    return <AccountPage title={reauth?"Sign in again":"Sign in"} text={reauth?"Confirm your account to add a passkey. You’ll return to Sign-in & security.":"Welcome back."} button="Sign in" busy={busy} error={error} onSubmit={signIn}
         after={<>{recoveryReady&&<p className="mt-3 text-sm"><a className="underline" href="/signin?recover=1">Forgot your password?</a></p>}{passkeyReady&&<button type="button" className="mt-4 w-full rounded-full border border-slate-900 px-5 py-2.5 text-sm font-semibold hover:bg-slate-900 hover:text-white" disabled={busy} onClick={()=>void signInPasskey()}>Sign in with passkey</button>}
             <GoogleButton onError={setError} callbackURL={next}/>
             <AppleButton onError={setError} callbackURL={next}/>

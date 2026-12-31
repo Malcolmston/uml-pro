@@ -1,5 +1,6 @@
 import {Choice} from "@/components/ui/select";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {needsRecentLogin,passkeyReauthPath} from "@/accounts/passkeys";
 import { account } from "@/accounts/client";
 import { useAccountId } from "@/accounts/RequireSession";
 import { Input } from "@/components/ui/input";
@@ -74,6 +75,9 @@ function Security(){
     const [linked,setLinked]=useState<Linked[]>([]);
     const [keys,setKeys]=useState<Key[]>([]);
     const [canPasskey,setCanPasskey]=useState(false);
+    const [passkeyNote,setPasskeyNote]=useState<Note>();
+    const [reauth,setReauth]=useState(false);
+    const needsLogin=reauth||needsRecentLogin(session?.session.createdAt);
     const [loading,setLoading]=useState(true);
     const [note,setNote]=useState<Note>();const [busy,setBusy]=useState(false);
     const [enroll,setEnroll]=useState<Enrollment>();
@@ -89,18 +93,28 @@ function Security(){
         const providers=await account.listAccounts();
         if(providers.error)throw Error(providers.error.message||"Cannot load login methods");
         setLinked(providers.data??[]);
-        if(options.passkey){const list=await account.passkey.listUserPasskeys();if(!list.error)setKeys(list.data??[]);}
+        if(options.passkey){const list=await account.passkey.listUserPasskeys();if(list.error)setPasskeyNote({error:true,text:"Unable to load your passkeys. Reload to try again."});else setKeys(list.data??[]);}
         setLoading(false);
     }
     useEffect(()=>{void refresh().catch(()=>{setLoading(false);setNote({text:"Login methods could not be loaded.",error:true});});},[]);
     const action=async(fn:()=>Promise<void>)=>{setBusy(true);setNote(undefined);try{await fn();}catch(e){setNote({text:e instanceof Error?e.message:"The security change failed.",error:true});}finally{setBusy(false);}};
     const addKey=()=>void action(async()=>{
-        const {error}=await account.passkey.addPasskey({name:"Passkey"});
-        if(error)throw Error(error.message||"Passkey registration failed.");
-        await refresh();setNote({text:"Passkey registered."});
+        setPasskeyNote(undefined);
+        try{
+            const {error}=await account.passkey.addPasskey({name:session?.user.displayUsername||session?.user.username||"UML Pro"});
+            if(error){
+                if(("code" in error&&error.code==="SESSION_NOT_FRESH")||error.status===401){setReauth(true);return;}
+                throw Error(error.message||"Passkey registration failed.");
+            }
+            setPasskeyNote({text:"Passkey registered. You can use it the next time you sign in."});
+            await refresh();
+        }catch(e){setPasskeyNote({error:true,text:e instanceof Error?e.message:"Unable to register this passkey. Please try again."});}
     });
     const removeKey=(id:string)=>{if(!confirm("Remove this passkey? Keep another working sign-in method."))return;void action(async()=>{
-        const {error}=await account.passkey.deletePasskey({id});if(error)throw Error(error.message||"Unable to remove passkey");await refresh();setNote({text:"Passkey removed."});
+        setPasskeyNote(undefined);
+        const {error}=await account.passkey.deletePasskey({id});
+        if(error){setPasskeyNote({error:true,text:error.message||"Unable to remove passkey"});return;}
+        setPasskeyNote({text:"Passkey removed."});await refresh();
     });};
     const setup=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();const f=new FormData(e.currentTarget);e.currentTarget.reset();void action(async()=>{
         const {data,error}=await account.twoFactor.enable({password:String(f.get("password")),issuer:"UML Pro",method:"totp"});
@@ -128,7 +142,12 @@ function Security(){
         </Section>
         <Section title="Passkeys" description="Sign in using your device's fingerprint, face recognition, screen lock or security key. Your biometric data stays on your device.">
             {keys.length>0&&<ul className="grid gap-2">{keys.map(k=><li key={k.id} className="flex justify-between items-center gap-4 border rounded-lg p-3"><span>{k.name||"Passkey"}{k.createdAt&&<small className="ml-2 text-slate-500">{new Date(k.createdAt).toLocaleDateString()}</small>}</span><button type="button" disabled={busy} className={button} onClick={()=>removeKey(k.id)}>Remove</button></li>)}</ul>}
-            <div><button type="button" className={primary} onClick={addKey} disabled={busy||!canPasskey}>Add passkey</button>{!canPasskey&&<p className="mt-2 text-sm text-slate-500">Passkeys need a supported browser and the stable secure app domain.</p>}</div>
+            {!canPasskey ? <p className="text-sm text-slate-500">{loading?"Checking passkey support…":"Passkeys need a supported browser and the stable secure app domain."}</p>
+                :needsLogin?<div className="grid justify-items-start gap-3">
+                    <p className="text-sm">For your security, sign in again before adding a passkey. Then select Add passkey here.</p>
+                    <a className={primary} href={passkeyReauthPath()}>Sign in again</a>
+                </div>:<div><button type="button" className={primary} onClick={addKey} disabled={busy}>Add passkey</button></div>}
+            <Notice note={passkeyNote}/>
         </Section>
         <Section title="Authenticator codes" description="Time-based one-time passwords from an authenticator app, plus recovery codes. Used for username/password sign-in.">
             <p className="text-sm font-medium">{enabled?"Enabled":"Not enabled"}</p>

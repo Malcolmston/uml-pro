@@ -3,7 +3,7 @@ import type { Access, Diagram, Member } from "./uml";
 const field = (name: string, type: string, access: Access = "private"): Member => ({ access, name, type });
 const method = (name: string, type: string, ...params: Member["params"] & {}): Member => ({ access: "public", name, type, params });
 
-// a small shop, shown on the home page and opened by "View demo"
+// sample diagram used by the homepage illustration and code example
 export const demo: Diagram = {
     hosts: [],
     nodes: [

@@ -8,15 +8,13 @@ import { AppBoundary, initBrowserMonitoring } from "./observability/browser";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
 import { ProjectGate } from "./projects/ProjectGate";
 import { RequireSession } from "./accounts/RequireSession";
-import { guestDemo } from "./accounts/access";
 
 const elem = document.getElementById("root")!;
 const app = (
   <StrictMode>
-    {guestDemo(new URL(location.href)) ? <App /> : <RequireSession><ProjectGate /></RequireSession>}
+    <RequireSession><ProjectGate /></RequireSession>
   </StrictMode>
 );
 
