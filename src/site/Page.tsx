@@ -1,16 +1,15 @@
 import type { ReactNode } from "react";
+import "./site.css";
 
-// the paper every page of the site is on
+export const Brand = () => <a href="/" className="brand" aria-label="UML Pro home"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span>uml<span className="brand-accent">pro</span><span className="brand-dot">.</span></span></a>;
+
 export const Page = ({ children }: { children: ReactNode }) => (
-    <div className="flex min-h-screen flex-col bg-[#f7f3ea] font-[Arial,Helvetica,sans-serif] text-slate-900">
+    <div className="site-shell">
         {children}
-        <footer className="mx-auto mt-auto flex w-full max-w-6xl flex-wrap justify-between gap-4 px-6 py-10 text-sm text-slate-600">
-            <span className="font-semibold uppercase tracking-[0.2em]">UML Pro</span>
-            <span className="flex gap-6">
-                <a href="/" className="hover:underline">Home</a>
-                <a href="/dashboard" className="hover:underline">Dashboard</a>
-                <a href="/editor?demo" className="hover:underline">Demo</a>
-            </span>
+        <footer className="site-footer">
+            <Brand />
+            <nav aria-label="Footer"><a href="/">Home</a><a href="/dashboard">Workspace</a><a href="/editor?demo">Try demo</a></nav>
+            <span className="text-sm text-slate-500">Design with clarity.</span>
         </footer>
     </div>
 );
