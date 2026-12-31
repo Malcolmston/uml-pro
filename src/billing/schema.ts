@@ -8,6 +8,15 @@ CREATE TABLE IF NOT EXISTS uml_billing_account (
   paid_start timestamptz,
   paid_end timestamptz
 );
+ALTER TABLE uml_billing_account ADD COLUMN IF NOT EXISTS payment_review_required boolean NOT NULL DEFAULT false;
+ALTER TABLE uml_billing_account ADD COLUMN IF NOT EXISTS payment_attention boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS uml_billing_risk_event (
+  event_id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES uml_billing_account(user_id),
+  event_type text NOT NULL,
+  charge_id text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS uml_billing_paid_invoice (
   invoice_id text PRIMARY KEY,
   event_id text UNIQUE NOT NULL,

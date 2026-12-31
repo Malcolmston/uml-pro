@@ -1,7 +1,7 @@
 import {describe,expect,test} from "bun:test";
 import Stripe from "stripe";
 import {stripeTestConfig,stripeConfig} from "./stripe-config";
-import {canApplyGrant,paidEventInvoiceId,paidInvoiceGrant} from "./stripe-grants";
+import {canApplyGrant,paidEventInvoiceId,paidInvoiceGrant,riskEventCharge} from "./stripe-grants";
 import {PLANS} from "./plans";
 
 const env={
@@ -74,6 +74,7 @@ describe("canonical invoice paid credits",()=>{
   test("paid renewal must be current and non-overlapping, same owner, no replay",()=>{
     const g=verified()!,a={user_id:"account",stripe_customer:"cus_example",stripe_subscription:null,paid_start:null,paid_end:null};
     expect(canApplyGrant(a,g,now)).toBe(true);
+    expect(canApplyGrant({...a,payment_review_required:true},g,now)).toBe(false);
     expect(canApplyGrant({...a,user_id:"wrong"},g,now)).toBe(false);
     expect(canApplyGrant({...a,stripe_customer:"cus_other"},g,now)).toBe(false);
     expect(canApplyGrant({...a,paid_start:g.start,paid_end:g.end},g,now)).toBe(false);
@@ -98,13 +99,33 @@ describe("canonical invoice paid credits",()=>{
 
 test("live checkout is independently gated; mismatched modes and hosts fail closed",()=>{
   const live={...env,VERCEL_ENV:"production",APP_ORIGIN:"https://www.umlpro.app",
-    STRIPE_LIVE_BILLING_ENABLED:"true",STRIPE_SECRET_KEY:"rk_live_example",PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_live_example"};
+    STRIPE_LIVE_BILLING_ENABLED:"true",STRIPE_AUTOMATIC_TAX:"true",STRIPE_TAX_CODE:"txcd_10103000",STRIPE_ACCOUNT_ID:"acct_example",STRIPE_SECRET_KEY:"rk_live_example",PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_live_example"};
   const prepared=stripeConfig(live)!;
   expect(prepared.live).toBe(true);
   expect(prepared.checkoutEnabled).toBe(false);
-  expect(stripeConfig({...live,STRIPE_LIVE_CHECKOUT_ENABLED:"true"})?.checkoutEnabled).toBe(true);
+  expect(stripeConfig({...live,STRIPE_LIVE_CHECKOUT_ENABLED:"true"})?.checkoutEnabled).toBe(false);
+  expect(stripeConfig({...live,STRIPE_LIVE_CHECKOUT_ENABLED:"true",STRIPE_LIVE_TAX_VERIFIED:"true"})?.checkoutEnabled).toBe(true);
+  expect(stripeConfig({...live,STRIPE_LIVE_CHECKOUT_ENABLED:"true",STRIPE_LIVE_TAX_VERIFIED:"true",STRIPE_PORTAL_CONFIGURATION:undefined})?.checkoutEnabled).toBe(false);
+  expect(stripeConfig({...live,STRIPE_AUTOMATIC_TAX:"false"})).toBeNull();
   for(const wrong of [{STRIPE_LIVE_BILLING_ENABLED:"false"},{STRIPE_SECRET_KEY:"rk_test_example"},{PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_test_example"},{APP_ORIGIN:"https://dev.umlpro.app"}])expect(stripeConfig({...live,...wrong})).toBeNull();
   const r=records();r.invoice.livemode=true;r.invoice.lines.data[0]!.livemode=true;r.subscription.livemode=true;r.subscription.metadata.umlpro_environment="production";
+  expect(paidInvoiceGrant(r.invoice as unknown as Stripe.Invoice,r.subscription as unknown as Stripe.Subscription,prepared)).toBeNull();
+  Object.assign(r.invoice,{automatic_tax:{enabled:true,status:"complete",disabled_reason:null},subtotal:2000,total:2000,total_excluding_tax:1870,total_taxes:[{amount:130,tax_behavior:"inclusive"}],starting_balance:0,amount_overpaid:0,discounts:[],total_discount_amounts:[],total_pretax_credit_amounts:[]});
+  Object.assign(r.invoice.lines.data[0]!,{discounts:[],taxes:[{amount:130,tax_behavior:"inclusive"}]});
+  Object.assign(r.subscription,{automatic_tax:{enabled:true,disabled_reason:null}});
+  Object.assign(r.subscription.items.data[0]!.price,{tax_behavior:"inclusive"});
   expect(paidInvoiceGrant(r.invoice as unknown as Stripe.Invoice,r.subscription as unknown as Stripe.Subscription,prepared)?.plan).toBe(20);
+  Object.assign(r.invoice,{total_excluding_tax:2000});expect(paidInvoiceGrant(r.invoice as unknown as Stripe.Invoice,r.subscription as unknown as Stripe.Subscription,prepared)).toBeNull();
+  Object.assign(r.invoice,{total_excluding_tax:1870,automatic_tax:{enabled:true,status:"failed",disabled_reason:null}});expect(paidInvoiceGrant(r.invoice as unknown as Stripe.Invoice,r.subscription as unknown as Stripe.Subscription,prepared)).toBeNull();
+  Object.assign(r.invoice,{automatic_tax:{enabled:true,status:"complete",disabled_reason:null},total_taxes:[{amount:130,tax_behavior:"exclusive"}]});expect(paidInvoiceGrant(r.invoice as unknown as Stripe.Invoice,r.subscription as unknown as Stripe.Subscription,prepared)).toBeNull();
   expect(paidInvoiceGrant(r.invoice as unknown as Stripe.Invoice,r.subscription as unknown as Stripe.Subscription,config)).toBeNull();
+});
+
+test("only matching-mode direct Stripe risk events can request a review",()=>{
+  const base={id:"evt_qa",object:"event",livemode:true,type:"charge.refunded",data:{object:{id:"ch_qa"}}} as unknown as Stripe.Event;
+  expect(riskEventCharge(base,true)).toEqual({chargeId:"ch_qa",kind:"charge.refunded"});
+  expect(riskEventCharge(base,false)).toBeNull();
+  expect(riskEventCharge({...base,account:"acct_foreign"},true)).toBeNull();
+  expect(riskEventCharge({...base,type:"charge.dispute.created",data:{object:{charge:"ch_qa"}}} as unknown as Stripe.Event,true)?.chargeId).toBe("ch_qa");
+  expect(riskEventCharge({...base,type:"invoice.paid"} as Stripe.Event,true)).toBeNull();
 });

@@ -1,6 +1,6 @@
 import {PLANS,type Plan} from "./plans";
 type Env=Record<string,string|undefined>;
-export type StripeConfig={key:string;publishableKey:string;webhookSecret:string;origin:string;prices:Record<number,string>;portalConfiguration?:string;live:boolean;environment:"production"|"development";checkoutEnabled:boolean};
+export type StripeConfig={key:string;publishableKey:string;webhookSecret:string;origin:string;prices:Record<number,string>;portalConfiguration?:string;live:boolean;environment:"production"|"development";checkoutEnabled:boolean;automaticTax:boolean;taxCode?:string;accountId?:string};
 export type StripeTestConfig=StripeConfig;
 export function stripeConfig(env:Env):StripeConfig|null{
     const live=env.VERCEL_ENV==="production";
@@ -21,7 +21,12 @@ export function stripeConfig(env:Env):StripeConfig|null{
         prices[p]=id;
     }
     const portal=env.STRIPE_PORTAL_CONFIGURATION?.trim();
-    return {key,publishableKey,webhookSecret,origin,prices,portalConfiguration:portal&&/^bpc_[A-Za-z0-9_]+$/.test(portal)?portal:undefined,live,environment:live?"production":"development",checkoutEnabled:!live||env.STRIPE_LIVE_CHECKOUT_ENABLED?.trim()==="true"};
+    const portalConfiguration=portal&&/^bpc_[A-Za-z0-9_]+$/.test(portal)?portal:undefined;
+    const automaticTax=env.STRIPE_AUTOMATIC_TAX?.trim()==="true";
+    const taxCode=env.STRIPE_TAX_CODE?.trim(),accountId=env.STRIPE_ACCOUNT_ID?.trim();
+    if(automaticTax&&(!taxCode||!/^txcd_[0-9]+$/.test(taxCode)))return null;
+    if(live&&(!automaticTax||!accountId||!/^acct_[A-Za-z0-9]+$/.test(accountId)))return null;
+    return {key,publishableKey,webhookSecret,origin,prices,portalConfiguration,live,environment:live?"production":"development",automaticTax,taxCode,accountId,checkoutEnabled:!live||!!portalConfiguration&&env.STRIPE_LIVE_TAX_VERIFIED?.trim()==="true"&&env.STRIPE_LIVE_CHECKOUT_ENABLED?.trim()==="true"};
 }
 export function stripeTestConfig(env:Env):StripeConfig|null{return env.VERCEL_ENV==="production"?null:stripeConfig(env);}
 export const priceIdFor=(config:StripeConfig,plan:Plan)=>config.prices[plan];

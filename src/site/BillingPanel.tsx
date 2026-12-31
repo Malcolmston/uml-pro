@@ -8,7 +8,7 @@ export function PricingCards({billing,onChoose,pending=false}:{billing?:BillingS
             <div className="text-3xl font-semibold">${plan}<span className="text-sm font-normal text-slate-500"> / month</span></div>
             <p className="text-sm">{usd(allowance(plan))} in monthly AI credits</p>
             <p className="text-sm text-slate-500">{plan===0?"Economy models":"All supported chat models"} · Read-only assistant</p>
-            {onChoose?<button className="site-button site-button-outline" disabled={pending||!plan||!billing?.checkout||billing.plan!==0} onClick={()=>onChoose(plan)}>{billing?.plan===plan?"Current plan":!plan?"Free tier":!billing?.checkout?"Checkout unavailable":billing.plan!==0?"Manage subscription":"Choose plan"}</button>:<a className="site-button site-button-outline" href="/account#billing">View plans</a>}
+            {onChoose?<button className="site-button site-button-outline" disabled={pending||!plan||!billing?.checkout||billing?.paymentReviewRequired||billing.plan!==0} onClick={()=>onChoose(plan)}>{billing?.plan===plan?"Current plan":!plan?"Free tier":!billing?.checkout?"Checkout unavailable":billing.plan!==0?"Manage subscription":"Choose plan"}</button>:<a className="site-button site-button-outline" href="/account#billing">View plans</a>}
         </article>)}
     </div>;
 }
@@ -68,8 +68,8 @@ export function BillingPanel(){
     }
     return <section id="billing" className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-semibold">AI plans and credits</h2><p className="text-sm text-slate-500">Monthly credits reset at renewal. No automatic overage charges.</p></div>{billing?.portal&&<button className="site-button site-button-outline" disabled={pending||!!checkoutDetails||processing} onClick={()=>void open("portal")}>Manage subscription</button>}</div>
-        {billing&&<div className="rounded-xl border bg-white p-5 grid gap-2"><strong>{usd(billing.remaining)} available of {usd(billing.allowance)}</strong><progress className="w-full" value={billing.remaining} max={billing.allowance}/><p className="text-sm text-slate-500">{usd(billing.reserved)} reserved · Renews {new Date(billing.renews).toLocaleDateString()}</p>{billing.checkout&&<p className="text-sm">{billing.checkoutMode==="live"?"Secure Stripe subscription checkout.":"Stripe test checkout — no real charges."}</p>}</div>}
-        {error&&<p role="alert" className="text-red-700">{error}</p>}
+        {billing&&<div className="rounded-xl border bg-white p-5 grid gap-2"><strong>{usd(billing.remaining)} available of {usd(billing.allowance)}</strong><progress className="w-full" value={billing.remaining} max={billing.allowance}/><p className="text-sm text-slate-500">{usd(billing.reserved)} reserved · Renews {new Date(billing.renews).toLocaleDateString()}</p>{billing.checkout&&<p className="text-sm">{billing.checkoutMode==="live"?"Secure tax-inclusive Stripe subscription checkout.":"Stripe test checkout — no real charges."}</p>}</div>}
+        {billing?.paymentReviewRequired&&<p role="alert" className="text-sm text-red-700">AI billing is paused for payment review. Contact malcolmstone11@gmail.com. Your projects remain accessible.</p>}{billing?.paymentAttention&&!billing?.paymentReviewRequired&&<p role="alert" className="text-sm text-amber-700">A payment needs attention. Manage your subscription to update your payment details.</p>}{error&&<p role="alert" className="text-red-700">{error}</p>}
         {processing&&<p role="status">Payment received. Waiting for Stripe to confirm your AI credits.</p>}
         {checkoutDetails?<EmbeddedCheckoutPanel details={checkoutDetails} onComplete={completed} onCancel={canceled}/>:<PricingCards billing={billing} pending={pending||processing} onChoose={p=>void open("checkout",p)}/>}
     </section>;

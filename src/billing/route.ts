@@ -11,8 +11,8 @@ export async function billing(req:Request){
         if(!session)return reply({error:"Sign in required"},401);
         const id=session.user.id;
         if(req.method==="GET"){
-            const {plan,allowance,spent,reserved,renews}=await statusFor(id);
-            return reply({plan,allowance,remaining:Math.max(0,allowance-spent-reserved),reserved,renews,checkout:checkoutEnabled,checkoutMode,portal:portalEnabled,models:await modelsFor(plan)});
+            const {plan,allowance,spent,reserved,renews,paymentReviewRequired,paymentAttention}=await statusFor(id);
+            return reply({plan,allowance,remaining:Math.max(0,allowance-spent-reserved),reserved,renews,paymentReviewRequired,paymentAttention,checkout:checkoutEnabled&&!paymentReviewRequired,checkoutMode,portal:portalEnabled,models:await modelsFor(plan)});
         }
         if(req.method!=="POST")return reply({error:"Method not allowed"},405);
         if(req.headers.get("origin")!==process.env.APP_ORIGIN?.trim())return reply({error:"Invalid origin"},403);
