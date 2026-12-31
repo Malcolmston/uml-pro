@@ -1,4 +1,14 @@
+import { LANGUAGES } from "@/lib/languages";
+import { CodeEditor } from "./CodeEditor";
 import { mentionsIn } from "@/assistant/context";
+
+const fencedCode = (part: string) => {
+    const header = part.match(/^([\w+#-]*)\r?\n/);
+    const name = header?.[1]?.toLowerCase() ?? "";
+    const language = LANGUAGES.find(l => l.id === name || l.aceMode === name || l.label.toLowerCase() === name || l.extensions.includes(name));
+    const value = (header ? part.slice(header[0].length) : part).trimEnd();
+    return { value, mode: language?.aceMode ?? "text", height: Math.min(320, Math.max(80, value.split("\n").length * 19 + 24)) };
+};
 
 // text of the chat: code blocks, `names` and @Classes stand out, the rest is shown as it is
 export function ChatText({ text, classes }: { text: string; classes: string[] }) {
@@ -14,7 +24,10 @@ export function ChatText({ text, classes }: { text: string; classes: string[] })
     return (
         <div className="grid gap-2 text-sm leading-6">
             {text.split("```").map((part, i) => {
-                if (i % 2) return <pre key={i} tabIndex={0} className="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-xs leading-5 text-slate-100">{part.replace(/^[\w+#-]*\n/, "").trimEnd()}</pre>;
+                if (i % 2) {
+                    const block = fencedCode(part);
+                    return <CodeEditor key={i} value={block.value} mode={block.mode} height={block.height} label="Assistant code example" />;
+                }
                 return part.trim() && <p key={i} className="whitespace-pre-wrap break-words">{inline(part.trim())}</p>;
             })}
         </div>

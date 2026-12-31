@@ -36,3 +36,9 @@
 .editor-main{position:relative;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;}.editor-canvas{--diagram:#f6f8fc;background-image:radial-gradient(#d5dce9 1px,transparent 1px);background-size:18px 18px;}.editor-status{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;border-top:1px solid var(--editor-line);font-size:11px;color:#617087;background:white;}
 .editor-empty{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(330px,90%);padding:28px 18px;background:#fff;border:1px solid var(--editor-line);border-radius:13px;text-align:center;box-shadow:0 12px 35px #26345614;}.editor-empty-symbol{display:grid;place-items:center;margin:0 auto 12px;background:#efecfd;color:#6548df;font-size:27px;width:44px;height:44px;border-radius:10px;}.editor-empty h2{font-size:19px;font-weight:700;}.editor-empty p{font-size:13px;color:#64748b;margin:8px 0 15px;}.editor-empty>div:last-child{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;}.editor-assistant{width:min(380px,34vw);min-width:260px;flex-shrink:0;border-left:1px solid var(--editor-line);}
 @media(max-width:767px){.editor-tools{position:absolute;z-index:10;inset:0 auto 0 0;width:210px;box-shadow:10px 0 24px #202c4324;}.editor-assistant{position:absolute;z-index:20;inset:0;width:100%;min-width:0;}.editor-topbar{padding:8px 10px;}.editor-identity{gap:6px;}.editor-title h1{max-width:120px;}.editor-divider{display:none;}.editor-title p{font-size:10px;}.editor-actions{gap:4px;}.editor-actions button{padding-inline:8px;}}
+
+/* Improve contrast for the read-only One Dark code viewer. */
+.syntax-editor.ace-one-dark { border-color:#3d4452; }
+.syntax-editor.ace-one-dark .ace_gutter { color:#9ba5b6; background:#242831; }
+.syntax-editor.ace-one-dark .ace_comment { color:#9ba5b6; }
+.syntax-editor.ace-one-dark .ace_gutter-cell { padding-right:11px; }

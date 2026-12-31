@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CodeEditor } from "@/components/CodeEditor";
 import { DiagramPicture } from "@/components/DiagramPicture";
 import { demo } from "@/lib/demo";
 import { fileNameOf, generateCode, languageById, LANGUAGES } from "@/lib/languages";
@@ -27,7 +28,7 @@ export function CodeSample() {
                 </div>
                 <div className="min-w-0 overflow-hidden rounded-2xl bg-slate-900 text-slate-100">
                     <p className="border-b border-slate-700 px-5 py-3 font-mono text-xs text-slate-300">{fileNameOf(order, language)}</p>
-                    <pre tabIndex={0} aria-label="Generated code" className="h-80 overflow-auto p-5 font-mono text-[13px] leading-5">{generateCode(order, demo, language)}</pre>
+                    <CodeEditor value={generateCode(order, demo, language)} mode={languageById(language).aceMode} label={`${fileNameOf(order, language)} generated code`} className="h-80 !rounded-none !border-0" />
                 </div>
             </div>
         </>
