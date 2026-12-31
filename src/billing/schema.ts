@@ -8,6 +8,16 @@ CREATE TABLE IF NOT EXISTS uml_billing_account (
   paid_start timestamptz,
   paid_end timestamptz
 );
+CREATE TABLE IF NOT EXISTS uml_billing_paid_invoice (
+  invoice_id text PRIMARY KEY,
+  event_id text UNIQUE NOT NULL,
+  user_id text NOT NULL REFERENCES uml_billing_account(user_id),
+  subscription text NOT NULL,
+  plan integer NOT NULL CHECK(plan IN (20,100,200,500,1000)),
+  period_start timestamptz NOT NULL,
+  period_end timestamptz NOT NULL CHECK(period_end > period_start),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS uml_ai_period (
   user_id text NOT NULL REFERENCES uml_billing_account(user_id),
   period_key text NOT NULL,

@@ -2,7 +2,7 @@ import {verifiedSession} from "../accounts/server";
 import {modelsFor} from "./models";
 import {isPlan} from "./plans";
 import {statusFor} from "./store";
-import {checkout,checkoutEnabled,portal,webhook} from "./stripe";
+import {checkout,checkoutEnabled,portal,portalEnabled,webhook} from "./stripe";
 const reply=(value:unknown,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"private, no-store"}});
 export async function billing(req:Request){
     if(new URL(req.url).pathname==="/api/billing/webhook")return req.method==="POST"?webhook(req):reply({error:"Method not allowed"},405);
@@ -12,7 +12,7 @@ export async function billing(req:Request){
         const id=session.user.id;
         if(req.method==="GET"){
             const {plan,allowance,spent,reserved,renews}=await statusFor(id);
-            return reply({plan,allowance,remaining:Math.max(0,allowance-spent-reserved),reserved,renews,checkout:checkoutEnabled,models:await modelsFor(plan)});
+            return reply({plan,allowance,remaining:Math.max(0,allowance-spent-reserved),reserved,renews,checkout:checkoutEnabled,portal:portalEnabled,models:await modelsFor(plan)});
         }
         if(req.method!=="POST")return reply({error:"Method not allowed"},405);
         if(req.headers.get("origin")!==process.env.APP_ORIGIN?.trim())return reply({error:"Invalid origin"},403);
@@ -20,7 +20,7 @@ export async function billing(req:Request){
         if(raw.length>1000)return reply({error:"Invalid request"},400);
         const {action,plan}=JSON.parse(raw);
         if(action==="portal")return reply({url:await portal(id)});
-        if(action==="checkout"&&isPlan(plan)&&plan!==0)return reply({url:await checkout(id,plan)});
+        if(action==="checkout"&&isPlan(plan)&&plan!==0)return reply(await checkout(id,plan));
         return reply({error:"Invalid plan"},400);
     }catch(e){console.error("billing request failed",e instanceof Error?e.name:"unknown");return reply({error:"Billing unavailable or subscription already active."},503);}
 }

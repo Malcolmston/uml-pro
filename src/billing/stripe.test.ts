@@ -1,0 +1,97 @@
+import {describe,expect,test} from "bun:test";
+import Stripe from "stripe";
+import {stripeTestConfig} from "./stripe-config";
+import {canApplyGrant,paidEventInvoiceId,paidInvoiceGrant} from "./stripe-grants";
+import {PLANS} from "./plans";
+
+const env={
+  VERCEL_ENV:"preview",APP_ORIGIN:"https://dev.umlpro.app",
+  STRIPE_TEST_CHECKOUT_ENABLED:"true",STRIPE_SECRET_KEY:"rk_test_example",PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_test_example",
+  STRIPE_WEBHOOK_SECRET:"whsec_example",STRIPE_PORTAL_CONFIGURATION:"bpc_example",
+  ...Object.fromEntries(PLANS.filter(Boolean).map(n=>["STRIPE_PRICE_"+n,"price_"+n])),
+};
+const config=stripeTestConfig(env)!;
+describe("Stripe checkout fail-closed",()=>{
+  test("explicit dev-only sandbox key, configuration and distinct prices",()=>{
+    expect(config).not.toBeNull();
+    expect(config.portalConfiguration).toBe("bpc_example");
+    expect(stripeTestConfig({...env,STRIPE_SECRET_KEY:"sk_test_example"})).not.toBeNull();
+    expect(stripeTestConfig({...env,VERCEL_ENV:undefined,APP_ORIGIN:"http://localhost:3000"})).not.toBeNull();
+  });
+  test("all missing or unsafe configurations disable checkout",()=>{
+    for(const invalid of [
+      {STRIPE_TEST_CHECKOUT_ENABLED:undefined},{VERCEL_ENV:"production"},{STRIPE_SECRET_KEY:"sk_live_example"},
+      {PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_live_example"},{PUBLIC_STRIPE_PUBLISHABLE_KEY:undefined},
+      {STRIPE_WEBHOOK_SECRET:undefined},{APP_ORIGIN:"https://umlpro.app"},{APP_ORIGIN:"https://dev.umlpro.app/"},
+      {APP_ORIGIN:"https://dev.umlpro.app.attacker.example"},{STRIPE_PRICE_1000:undefined},{STRIPE_PRICE_100:"price_20"},
+    ])expect(stripeTestConfig({...env,...invalid})).toBeNull();
+  });
+  test("portal configuration optional and invalid value ignored",()=>{
+    expect(stripeTestConfig({...env,STRIPE_PORTAL_CONFIGURATION:"unknown"})?.portalConfiguration).toBeUndefined();
+  });
+});
+const start=Math.floor(Date.UTC(2026,0,1)/1000),end=Math.floor(Date.UTC(2026,1,1)/1000);
+const now=new Date(Date.UTC(2026,0,15));
+function records(plan=20){
+  const invoice={
+    id:"in_example",livemode:false,status:"paid",billing_reason:"subscription_create",collection_method:"charge_automatically",
+    currency:"usd",amount_remaining:0,amount_paid_off_stripe:0,post_payment_credit_notes_amount:0,
+    amount_due:plan*100,amount_paid:plan*100,customer:"cus_example",
+    parent:{subscription_details:{subscription:"sub_example"}},
+    lines:{has_more:false,data:[{livemode:false,quantity:1,amount:plan*100,pricing:{price_details:{price:"price_"+plan}},
+      parent:{type:"subscription_item_details",subscription_item_details:{proration:false,subscription:"sub_example"}},
+      period:{start,end}}]},
+  };
+  const subscription={id:"sub_example",livemode:false,customer:"cus_example",status:"active",metadata:{uml_user:"account",umlpro_environment:"development"},
+    items:{has_more:false,data:[{price:{id:"price_"+plan},quantity:1}]}};
+  return {invoice,subscription};
+}
+const verified=(r=records())=>paidInvoiceGrant(r.invoice as unknown as Stripe.Invoice,r.subscription as unknown as Stripe.Subscription,config);
+describe("canonical invoice paid credits",()=>{
+  test("each exact monthly paid amount grants corresponding plan",()=>{
+    for(const plan of PLANS.filter(Boolean)){
+      const g=verified(records(plan))!;
+      expect(g.plan).toBe(plan);
+      expect(g.start).toEqual(new Date(start*1000));
+      expect(g.end).toEqual(new Date(end*1000));
+    }
+  });
+  test("reject incomplete, failed, unpaid, credited, prorated or mismatched invoices",()=>{
+    const changes:((r:ReturnType<typeof records>)=>void)[]=[
+      r=>{r.invoice.livemode=true},r=>{r.subscription.livemode=true},r=>{r.invoice.status="open"},
+      r=>{r.invoice.billing_reason="subscription_update"},r=>{r.invoice.amount_paid=0},
+      r=>{r.invoice.collection_method="send_invoice"},r=>{r.invoice.currency="eur"},
+      r=>{r.invoice.amount_paid_off_stripe=2000},r=>{r.invoice.post_payment_credit_notes_amount=500},
+      r=>{r.invoice.amount_remaining=1},r=>{r.invoice.amount_due=1900},r=>{r.invoice.customer="cus_other"},
+      r=>{r.invoice.lines.has_more=true},r=>{r.invoice.lines.data[0]!.parent.subscription_item_details.proration=true},
+      r=>{r.invoice.lines.data[0]!.period.end=start+86400},r=>{r.invoice.lines.data[0]!.amount=1},
+      r=>{r.subscription.items.data[0]!.price.id="price_100"},r=>{r.subscription.items.data[0]!.quantity=2},
+      r=>{r.subscription.metadata.umlpro_environment="production"},r=>{r.subscription.metadata.uml_user=""},
+      r=>{r.subscription.status="incomplete"},r=>{r.subscription.status="canceled"},
+    ];
+    for(const mutate of changes){const r=records();mutate(r);expect(verified(r)).toBeNull();}
+  });
+  test("paid renewal must be current and non-overlapping, same owner, no replay",()=>{
+    const g=verified()!,a={user_id:"account",stripe_customer:"cus_example",stripe_subscription:null,paid_start:null,paid_end:null};
+    expect(canApplyGrant(a,g,now)).toBe(true);
+    expect(canApplyGrant({...a,user_id:"wrong"},g,now)).toBe(false);
+    expect(canApplyGrant({...a,stripe_customer:"cus_other"},g,now)).toBe(false);
+    expect(canApplyGrant({...a,paid_start:g.start,paid_end:g.end},g,now)).toBe(false);
+    expect(canApplyGrant({...a,paid_start:new Date(start*1000-86400000),paid_end:new Date(start*1000+1000)},g,now)).toBe(false);
+    expect(canApplyGrant({...a,paid_start:new Date(start*1000-86400000),paid_end:g.start},g,now)).toBe(true);
+    expect(canApplyGrant(a,g,new Date(start*1000-1000))).toBe(false);
+    expect(canApplyGrant(a,g,g.end)).toBe(false);
+  });
+  test("valid webhook signature and event type required",async()=>{
+    const stripe=new Stripe("sk_test_dummy");
+    const payload=JSON.stringify({id:"evt_example",object:"event",livemode:false,type:"invoice.paid",data:{object:{id:"in_example"}}});
+    const header=await stripe.webhooks.generateTestHeaderStringAsync({payload,secret:"whsec_test"});
+    const event=await stripe.webhooks.constructEventAsync(payload,header,"whsec_test");
+    expect(paidEventInvoiceId(event)).toBe("in_example");
+    expect(paidEventInvoiceId({...event,livemode:true})).toBeNull();
+    expect(paidEventInvoiceId({...event,account:"acct_foreign"})).toBeNull();
+    expect(paidEventInvoiceId({...event,type:"checkout.session.completed"} as Stripe.Event)).toBeNull();
+    expect(paidEventInvoiceId({...event,type:"invoice.payment_failed"} as Stripe.Event)).toBeNull();
+    await expect(stripe.webhooks.constructEventAsync(payload+" ",header,"whsec_test")).rejects.toThrow();
+  });
+});
