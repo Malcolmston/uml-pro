@@ -17,6 +17,7 @@ const assets = Object.fromEntries(
 );
 
 const server = serve({
+  hostname: process.env.UML_HOST ?? "0.0.0.0",
   routes: {
     "/": home,
     ...assets,

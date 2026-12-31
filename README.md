@@ -8,7 +8,7 @@ Put your Font Awesome package token in `.env` as `AUTH_TOKEN=...`, then:
 
 ```bash
 bun install
-bun dev          # http://localhost:3000, with /dashboard, /editor, /signin and /signup
+UML_HOST=127.0.0.1 bun dev          # http://localhost:3000, with /dashboard, /editor, /signin and /signup
 bun test
 bun run build    # the pages, in dist/
 ```
