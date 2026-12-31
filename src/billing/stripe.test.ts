@@ -26,6 +26,13 @@ describe("Stripe checkout fail-closed",()=>{
       {APP_ORIGIN:"https://dev.umlpro.app.attacker.example"},{STRIPE_PRICE_1000:undefined},{STRIPE_PRICE_100:"price_20"},
     ])expect(stripeTestConfig({...env,...invalid})).toBeNull();
   });
+  test("official Vercel managed publishable key works only in the matching mode",()=>{
+    const managed={...env,PUBLIC_STRIPE_PUBLISHABLE_KEY:undefined,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_test_managed"};
+    expect(stripeTestConfig(managed)?.publishableKey).toBe("pk_test_managed");
+    expect(stripeTestConfig({...managed,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_live_managed"})).toBeNull();
+    expect(stripeTestConfig({...env,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_test_other"})).toBeNull();
+    expect(stripeTestConfig({...env,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:env.PUBLIC_STRIPE_PUBLISHABLE_KEY})).not.toBeNull();
+  });
   test("portal configuration optional and invalid value ignored",()=>{
     expect(stripeTestConfig({...env,STRIPE_PORTAL_CONFIGURATION:"unknown"})?.portalConfiguration).toBeUndefined();
   });
@@ -102,6 +109,8 @@ test("live checkout is independently gated; mismatched modes and hosts fail clos
     STRIPE_LIVE_BILLING_ENABLED:"true",STRIPE_AUTOMATIC_TAX:"true",STRIPE_TAX_CODE:"txcd_10103000",STRIPE_ACCOUNT_ID:"acct_example",STRIPE_SECRET_KEY:"rk_live_example",PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_live_example"};
   const prepared=stripeConfig(live)!;
   expect(prepared.live).toBe(true);
+  expect(stripeConfig({...live,PUBLIC_STRIPE_PUBLISHABLE_KEY:undefined,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_live_managed"})?.publishableKey).toBe("pk_live_managed");
+  expect(stripeConfig({...live,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_live_other"})).toBeNull();
   expect(prepared.checkoutEnabled).toBe(false);
   expect(stripeConfig({...live,STRIPE_LIVE_CHECKOUT_ENABLED:"true"})?.checkoutEnabled).toBe(false);
   expect(stripeConfig({...live,STRIPE_LIVE_CHECKOUT_ENABLED:"true",STRIPE_LIVE_TAX_VERIFIED:"true"})?.checkoutEnabled).toBe(true);

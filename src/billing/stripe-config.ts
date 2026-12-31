@@ -6,7 +6,11 @@ export function stripeConfig(env:Env):StripeConfig|null{
     const live=env.VERCEL_ENV==="production";
     if(live?env.STRIPE_LIVE_BILLING_ENABLED?.trim()!=="true":env.STRIPE_TEST_CHECKOUT_ENABLED?.trim()!=="true")return null;
     const mode=live?"live":"test";
-    const key=env.STRIPE_SECRET_KEY?.trim(),publishableKey=env.PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim(),webhookSecret=env.STRIPE_WEBHOOK_SECRET?.trim(),origin=env.APP_ORIGIN?.trim();
+    // Vercel's official Stripe integration provides NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY.
+    // Permit the managed name without weakening mode checks or accepting conflicting keys.
+    const localPublishableKey=env.PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim(),managedPublishableKey=env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim();
+    if(localPublishableKey&&managedPublishableKey&&localPublishableKey!==managedPublishableKey)return null;
+    const key=env.STRIPE_SECRET_KEY?.trim(),publishableKey=localPublishableKey||managedPublishableKey,webhookSecret=env.STRIPE_WEBHOOK_SECRET?.trim(),origin=env.APP_ORIGIN?.trim();
     if(!key||!new RegExp("^[sr]k_"+mode+"_[A-Za-z0-9_]+$").test(key)||!publishableKey||!new RegExp("^pk_"+mode+"_[A-Za-z0-9_]+$").test(publishableKey)||!webhookSecret||!/^whsec_[A-Za-z0-9_]+$/.test(webhookSecret)||!origin)return null;
     try{
         const url=new URL(origin);
