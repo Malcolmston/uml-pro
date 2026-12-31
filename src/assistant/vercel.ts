@@ -1,4 +1,5 @@
 import { chat } from "./chat";
+import { authenticatedChat } from "../accounts/access";
+import { verifiedSession } from "../accounts/server";
 
-// the function behind /api/chat on Vercel
-export default { fetch: (req: Request) => (req.method === "POST" ? chat(req) : new Response("Use POST", { status: 405 })) };
+export default { fetch: (req: Request) => authenticatedChat(req, verifiedSession, chat) };

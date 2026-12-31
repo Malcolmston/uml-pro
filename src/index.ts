@@ -1,21 +1,34 @@
 import { serve } from "bun";
-import { accounts } from "./accounts/server";
+import { accounts, verifiedSession } from "./accounts/server";
+import { authenticatedChat, protectedPage } from "./accounts/access";
 import { chat } from "./assistant/chat";
-import dashboard from "./dashboard.html";
-import editor from "./editor.html";
 import home from "./index.html";
 import signin from "./signin.html";
 import signup from "./signup.html";
 
+// Protected HTML is built before startup; never register it as a public HTML bundle.
+const protectedRoute = (page: "dashboard" | "editor") => async (req: Request) =>
+    protectedPage(req, page, await Bun.file(`dist/${page}.html`).text(), verifiedSession);
+const assets = Object.fromEntries(
+    [...new Bun.Glob("*").scanSync({ cwd: "dist", onlyFiles: true })]
+        .filter((file) => !file.endsWith(".html") && !file.endsWith(".map"))
+        .map((file) => ["/" + file, () => new Response(Bun.file("dist/" + file))])
+);
+
 const server = serve({
   routes: {
     "/": home,
-    "/dashboard": dashboard,
-    "/editor": editor,
+    ...assets,
+    "/dashboard": protectedRoute("dashboard"),
+    "/dashboard.html": protectedRoute("dashboard"),
+    "/dashboard/": protectedRoute("dashboard"),
+    "/editor": protectedRoute("editor"),
+    "/editor.html": protectedRoute("editor"),
+    "/editor/": protectedRoute("editor"),
     "/signin": signin,
     "/signup": signup,
     "/api/auth/*": accounts,
-    "/api/chat": { POST: (req) => chat(req) },
+    "/api/chat": { POST: (req) => authenticatedChat(req, verifiedSession, chat) },
   },
 
   development: process.env.NODE_ENV !== "production" && {

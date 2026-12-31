@@ -9,8 +9,9 @@ export function AccountTab() {
     if (!session) return <a href="/signin" className={style}>Sign in</a>;
 
     const signOut = async () => {
-        await account.signOut();
-        location.assign("/");
+        const { error } = await account.signOut();
+        if (error) { alert("Sign out failed. Please try again."); return; }
+        location.replace("/");
     };
     return (
         <>

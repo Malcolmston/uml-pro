@@ -98,7 +98,7 @@ export function Home() {
                 </Card>
 
                 <Card id="pricing" label="Pricing" title="Plans are coming soon."
-                    text="We are finalizing plans that fit solo builders through enterprise teams. Until then, you can use the editor without an account." />
+                    text="We are finalizing plans that fit solo builders through enterprise teams. You can explore the demo for free, or sign in to create projects." />
 
                 <section className="mx-auto w-full max-w-6xl px-6 py-8">
                     <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-slate-900 p-6 text-white sm:p-10">

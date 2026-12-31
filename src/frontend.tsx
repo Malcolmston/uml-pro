@@ -8,11 +8,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { RequireSession } from "./accounts/RequireSession";
+import { guestDemo } from "./accounts/access";
 
 const elem = document.getElementById("root")!;
 const app = (
   <StrictMode>
-    <App />
+    {guestDemo(new URL(location.href)) ? <App /> : <RequireSession><App /></RequireSession>}
   </StrictMode>
 );
 

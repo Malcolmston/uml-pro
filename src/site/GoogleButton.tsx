@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { account } from "@/accounts/client";
 
 // only there when the server has the keys for Google
-export function GoogleButton({ onError }: { onError: (message: string) => void }) {
+export function GoogleButton({ onError, callbackURL = "/dashboard" }: { onError: (message: string) => void; callbackURL?: string }) {
     const [ready, setReady] = useState(false);
     useEffect(() => {
         fetch("/api/auth/options").then((r) => r.json()).then((o) => setReady(o.google), () => {});
@@ -12,7 +12,7 @@ export function GoogleButton({ onError }: { onError: (message: string) => void }
     if (!ready) return null;
 
     const signIn = async () => {
-        const { error } = await account.signIn.social({ provider: "google", callbackURL: "/dashboard", newUserCallbackURL: "/signup", errorCallbackURL: "/signin" });
+        const { error } = await account.signIn.social({ provider: "google", callbackURL, newUserCallbackURL: "/signup", errorCallbackURL: "/signin" });
         if (error) onError(error.message ?? "Google sign-in didn't work. Try again.");
     };
     return (

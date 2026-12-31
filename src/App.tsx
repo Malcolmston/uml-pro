@@ -29,9 +29,9 @@ const BLANK: Diagram = { hosts: [], nodes: [], links: [], notes: [] };
 
 // the demo is saved apart, so trying it never touches someone's own diagram
 const query = new URLSearchParams(location.search);
-const isDemo = query.has("demo");
+const isDemo = query.has("demo") && !query.has("project");
 const projectId = query.get("project") || DEFAULT_ID;
-const name = isDemo ? "Demo" : projectName(projectId);
+
 
 const freeName = (diagram: Diagram) => {
     let i = 1;
@@ -40,6 +40,7 @@ const freeName = (diagram: Diagram) => {
 };
 
 export function App() {
+    const name = isDemo ? "Demo" : projectName(projectId);
     const { diagram, offsets, setOffsets, change, replace, undo, redo, canUndo, canRedo } = useDiagram(isDemo ? "uml-pro:demo" : keyOf(projectId), isDemo ? demo : BLANK);
     const [open, setOpen] = useState<Open | null>(null);
     const [link, setLink] = useState<{ type: Relation; from?: string } | null>(null);
@@ -99,7 +100,7 @@ export function App() {
                         onEditNote={(note) => setOpen({ view: "note", note })}
                         onPick={link ? pick : undefined} picked={from} />
                 </div>
-                {!isAsking && (
+                {!isAsking && !isDemo && (
                     <Button onClick={() => setIsAsking(true)} className="absolute right-6 top-4 bg-violet-600 shadow-md hover:bg-violet-700">
                         <FontAwesomeIcon icon={faSparkles} /> AI
                     </Button>

@@ -43,3 +43,7 @@ There is no email for people who sign up with a username, so a forgotten passwor
 - `src/lib/importers`: one code reader per language, on top of tree-sitter
 
 To add a language, add a generator and an importer, list them in the two `index.ts` files, and `bun test` checks that code survives a round trip.
+
+### Private workspace routes
+
+Dashboard and non-demo editor pages require a valid session at the server, as does the AI assistant. The public demo does not use the AI assistant. Local development builds the protected pages before startup; rerun the build after changing dashboard or editor client code.

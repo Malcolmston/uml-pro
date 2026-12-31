@@ -1,24 +1,35 @@
 import { cp, rm } from "node:fs/promises";
+import path from "node:path";
 
-// puts the pages from dist/ and the functions where Vercel looks for them:
-// https://vercel.com/docs/build-output-api
 const out = ".vercel/output";
 await rm(out, { recursive: true, force: true });
-await cp("dist", `${out}/static`, { recursive: true, filter: (file) => !file.endsWith(".map") });
-
-const pages = ["dashboard", "editor", "signin", "signup"];
+const protectedPages = ["dashboard", "editor"] as const;
+await cp("dist", `${out}/static`, {
+  recursive: true,
+  filter: (file) => !file.endsWith(".map") && !protectedPages.some((page) => path.basename(file) === page + ".html"),
+});
 await Bun.write(`${out}/config.json`, JSON.stringify({
   version: 3,
-  routes: [{ handle: "filesystem" }, { src: "^/api/auth/.*$", dest: "/api/auth" }],
-  overrides: Object.fromEntries(pages.map((page) => [`${page}.html`, { path: page }])),
+  routes: [
+    ...protectedPages.map((page) => ({ src: `^/${page}(?:\\.html|/)$`, dest: `/${page}` })),
+    { handle: "filesystem" }, { src: "^/api/auth/.*$", dest: "/api/auth" },
+  ],
+  overrides: Object.fromEntries(["signin", "signup"].map((page) => [`${page}.html`, { path: page }])),
 }));
 
-const functions = { chat: "src/assistant/vercel.ts", auth: "src/accounts/vercel.ts" };
+const functions: Record<string, string> = { "api/chat": "src/assistant/vercel.ts", "api/auth": "src/accounts/vercel.ts" };
+for (const page of protectedPages) {
+  const entry = `${out}/${page}-entry.ts`;
+  const html = await Bun.file(`dist/${page}.html`).text();
+  await Bun.write(entry, `import { protectedPage } from ${JSON.stringify(path.resolve("src/accounts/access.ts"))};\nimport { verifiedSession } from ${JSON.stringify(path.resolve("src/accounts/server.ts"))};\nexport default { fetch: (req: Request) => protectedPage(req, ${JSON.stringify(page)}, ${JSON.stringify(html)}, verifiedSession) };\n`);
+  functions[page] = entry;
+}
 for (const [name, entry] of Object.entries(functions)) {
-  const fn = `${out}/functions/api/${name}.func`;
-  // pg only looks for pg-native when it is asked to
-  await Bun.build({ entrypoints: [entry], outdir: fn, naming: "index.mjs", target: "node", format: "esm", external: ["pg-native"] });
+  const fn = `${out}/functions/${name}.func`;
+  const result = await Bun.build({ entrypoints: [entry], outdir: fn, naming: "index.mjs", target: "node", format: "esm", external: ["pg-native"] });
+  if (!result.success) throw new Error("Failed to build " + name);
   await Bun.write(`${fn}/.vc-config.json`, JSON.stringify({
     runtime: "nodejs24.x", handler: "index.mjs", launcherType: "Nodejs", supportsResponseStreaming: true, maxDuration: 120,
   }));
 }
+for (const page of protectedPages) await rm(`${out}/${page}-entry.ts`);
