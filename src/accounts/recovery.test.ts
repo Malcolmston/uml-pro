@@ -1,0 +1,37 @@
+import {expect,test} from "bun:test";
+import {memoryAdapter} from "better-auth/adapters/memory";
+import {makeAuth} from "./auth";
+import {sessionCheck} from "./session";
+import {recoveryConfig,realEmail,type Recovery} from "./recovery";
+test("recovery is disabled by default and requires a dedicated verified-domain sender",()=>{
+ expect(recoveryConfig({})).toBeUndefined();
+ expect(recoveryConfig({RECOVERY_ENABLED:"true",RESEND_MAIL_API:"mock",RECOVERY_FROM_EMAIL:"malcolmstone11@gmail.com"})).toBeUndefined();
+ expect(realEmail("name@accounts.invalid")).toBe(false);
+ expect(recoveryConfig({RECOVERY_ENABLED:"true",RESEND_MAIL_API:"mock",RECOVERY_FROM_EMAIL:"accounts@umlpro.app",VERCEL_ENV:"production"})?.origin).toBe("https://www.umlpro.app");
+});
+test("password reset only sends to verified credential account, uses a one-time token and revokes sessions",async()=>{
+ const sent:{kind:string,email:string,url:string}[]=[];
+ const mail:Recovery={origin:"http://localhost:3000",async send(kind,email,url){sent.push({kind,email,url});}};
+ const db={user:[] as any[],session:[],account:[],verification:[],rateLimit:[],passkey:[],twoFactor:[]};
+ const auth=makeAuth(memoryAdapter(db),undefined,undefined,mail);
+ const post=(path:string,body:unknown,cookie="")=>auth.handler(new Request(mail.origin+"/api/auth"+path,{method:"POST",headers:{origin:mail.origin,host:"localhost:3000",cookie,"content-type":"application/json"},body:JSON.stringify(body)}));
+ const signed=await post("/sign-up/email",{username:"recoveryqa",age:28,name:"Recovery QA",password:"old password"});expect(signed.status).toBe(200);
+ const cookie=signed.headers.getSetCookie().map(c=>c.split(";")[0]).join("; ");
+ expect((await post("/request-password-reset",{email:"recoveryqa@accounts.invalid"})).status).toBe(200);expect(sent.length).toBe(0);
+ expect((await post("/change-email",{newEmail:"recovery@example.com"},cookie)).status).toBe(200);
+ expect(sent[0]?.kind).toBe("verify");expect(db.user[0].emailVerified).toBe(false);
+ const verified=await auth.handler(new Request(sent[0]!.url,{headers:{host:"localhost:3000",cookie}}));expect(verified.status).toBe(302);
+ expect(db.user[0].email).toBe("recovery@example.com");expect(db.user[0].emailVerified).toBe(false);
+ expect((await post("/request-password-reset",{email:"recovery@example.com"})).status).toBe(200);expect(sent.length).toBe(1);
+ expect((await post("/send-verification-email",{email:"recovery@example.com",callbackURL:mail.origin+"/account#security"},cookie)).status).toBe(200);
+ expect((await auth.handler(new Request(sent.at(-1)!.url,{headers:{host:"localhost:3000",cookie}}))).status).toBe(302);
+ expect(db.user[0].emailVerified).toBe(true);
+ expect((await post("/request-password-reset",{email:"recovery@example.com"})).status).toBe(200);expect(sent.at(-1)?.kind).toBe("reset");
+ const token=new URLSearchParams(new URL(sent.at(-1)!.url).hash.slice(1)).get("reset");
+ expect(token).toBeTruthy();
+ expect((await post("/reset-password",{token,newPassword:"new safe password"})).status).toBe(200);
+ expect(await sessionCheck(auth)(new Headers({host:"localhost:3000",cookie}))).toBeNull();
+ expect((await post("/reset-password",{token,newPassword:"another password"})).status).toBe(400);
+ expect((await post("/sign-in/username",{username:"recoveryqa",password:"old password"})).status).toBe(401);
+ expect((await post("/sign-in/username",{username:"recoveryqa",password:"new safe password"})).status).toBe(200);
+});

@@ -52,6 +52,22 @@ function Profile(){
     </Section>;
 }
 
+function RecoveryEmail(){
+    const {data:session}=account.useSession();const [enabled,setEnabled]=useState(false);const [busy,setBusy]=useState(false);const [note,setNote]=useState<Note>();
+    useEffect(()=>{fetch("/api/auth/options",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(o=>setEnabled(o.recovery===true)).catch(()=>{});},[]);
+    if(!enabled||!session)return null;
+    const user=session.user,real=!!user.email&&!user.email.endsWith(".invalid");
+    async function change(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setNote(undefined);const f=new FormData(e.currentTarget);
+        try{const {error}=await account.changeEmail({newEmail:String(f.get("email")).trim().toLowerCase(),callbackURL:location.origin+"/account#security"});if(error)throw Error(error.message||"Sign in again and retry.");setNote({text:"Check your inbox for confirmation steps. If you already have a verified email, confirm there first."});}
+        catch(e){setNote({text:e instanceof Error?e.message:"Unable to update email.",error:true});}finally{setBusy(false);}
+    }
+    async function verify(){setBusy(true);setNote(undefined);try{const {error}=await account.sendVerificationEmail({email:user.email,callbackURL:location.origin+"/account#security"});if(error)throw Error(error.message||"Unable to send verification.");setNote({text:"Check your inbox and verify this address."});}catch(e){setNote({text:e instanceof Error?e.message:"Unable to send verification.",error:true});}finally{setBusy(false);}}
+    return <Section title="Recovery email" description="Verify an email address to reset a forgotten password. Sign in again before changing this address.">
+        <p className="text-sm">{real?user.email+(user.emailVerified?" · Verified":" · Verification required"):"No recovery email configured."}</p>
+        {real&&!user.emailVerified&&<button type="button" className={button} disabled={busy} onClick={()=>void verify()}>Send verification email</button>}
+        <form className="grid gap-3" onSubmit={change}><Field label={real?"New recovery email":"Recovery email"}><Input name="email" type="email" required autoComplete="email"/></Field><div><button className={button} disabled={busy} type="submit">{real?"Change email":"Add recovery email"}</button></div></form><Notice note={note}/>
+    </Section>;
+}
 function Security(){
     const {data:session,refetch}=account.useSession();
     const [linked,setLinked]=useState<Linked[]>([]);
@@ -127,6 +143,7 @@ function Security(){
             </form>}
             {backup.length>0&&<div className="rounded-lg border p-4 grid gap-3"><strong>Save your recovery codes now</strong><p className="text-sm">Each code can be used once. Keep them in a secure password manager. They will disappear when you leave this screen.</p><div className="grid grid-cols-2 gap-2 font-mono text-sm">{backup.map(c=><span key={c}>{c}</span>)}</div><button className={button} type="button" onClick={()=>setBackup([])}>I've saved my codes</button></div>}
         </Section>
+        {passwordBased&&<RecoveryEmail/>}
         {passwordBased&&<Section title="Change password"><form onSubmit={changePassword} className="grid gap-3"><Field label="Current password"><Input required name="currentPassword" type="password" autoComplete="current-password"/></Field><div className="grid gap-3 sm:grid-cols-2"><Field label="New password"><Input required name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128}/></Field><Field label="Confirm new password"><Input required name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128}/></Field></div><div><button className={button} type="submit" disabled={busy}>Change password</button></div></form></Section>}
         <Notice note={note}/>
     </div>;

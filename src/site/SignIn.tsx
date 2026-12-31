@@ -10,14 +10,42 @@ import { postSignInPath, signupPath } from "./post-signin";
 const next = postSignInPath(location.search);
 const cameBack = new URLSearchParams(location.search).has("error");
 
-export function SignIn() {
+const resetToken=new URLSearchParams(location.hash.slice(1)).get("reset");
+if(resetToken)history.replaceState(null,"",location.pathname+"?recover=1");
+export function SignIn(){return resetToken||new URLSearchParams(location.search).has("recover")?<RecoveryPage/>:<NormalSignIn/>;}
+function RecoveryPage(){
+    const [available,setAvailable]=useState<boolean>();const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [done,setDone]=useState(false);
+    useEffect(()=>{fetch("/api/auth/options",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(o=>setAvailable(o.recovery===true)).catch(()=>setAvailable(false));},[]);
+    const submit=async(data:FormData)=>{
+        if(!available)return;setBusy(true);setError("");
+        try{
+            if(resetToken){
+                const newPassword=String(data.get("password"));
+                if(newPassword!==data.get("confirm"))throw Error("Passwords do not match.");
+                const {error}=await account.resetPassword({token:resetToken,newPassword});
+                if(error)throw Error("This recovery link is invalid or expired. Request a new link.");
+            }else{
+                await account.requestPasswordReset({email:String(data.get("email")).trim().toLowerCase(),redirectTo:location.origin+"/signin"});
+            }
+            setDone(true);
+        }catch(e){setError(e instanceof Error?e.message:"Unable to continue.");}finally{setBusy(false);}
+    };
+    const back=<p className="mt-5 text-sm"><a className="underline" href="/signin">Back to sign in</a></p>;
+    if(available===false)return <AccountPage title="Recovery unavailable" text="Password recovery is not configured yet." button="Back to sign in" busy={false} error="" onSubmit={()=>{location.replace("/signin");}}>{null}</AccountPage>;
+    if(done)return <AccountPage title={resetToken?"Password updated":"Check your email"} text={resetToken?"Sign in with your new password. Other sessions have been revoked.":"If that address belongs to a verified password account, a recovery link will arrive shortly."} button="Sign in" busy={false} error="" onSubmit={()=>{location.replace("/signin");}}>{null}</AccountPage>;
+    return <AccountPage title={resetToken?"Choose a new password":"Recover your account"} text={available===false?"Password recovery is not configured yet.":resetToken?"Your link expires after 15 minutes.":"Enter the verified email you added to your account."} button={resetToken?"Reset password":"Send recovery link"} busy={busy||available!==true} error={error} onSubmit={submit} after={back}>
+        {resetToken?<><Field label="New password"><Input name="password" type="password" minLength={8} maxLength={128} autoComplete="new-password" required/></Field><Field label="Confirm password"><Input name="confirm" type="password" minLength={8} maxLength={128} autoComplete="new-password" required/></Field></>:<Field label="Verified recovery email"><Input name="email" type="email" required autoComplete="email"/></Field>}
+    </AccountPage>;
+}
+function NormalSignIn() {
     const { data: session, isPending } = account.useSession();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(cameBack ? "Social sign-in didn't work. Try again." : "");
     const [passkeyReady,setPasskeyReady]=useState(false);
+    const [recoveryReady,setRecoveryReady]=useState(false);
     const [verify,setVerify]=useState(false);
     const [recovery,setRecovery]=useState(false);
-    useEffect(()=>{fetch("/api/auth/options",{cache:"no-store"}).then(r=>r.ok?r.json() as Promise<{passkey?:boolean}>:{} as {passkey?:boolean}).then(o=>setPasskeyReady(o.passkey===true&&!!window.PublicKeyCredential)).catch(()=>{});},[]);
+    useEffect(()=>{fetch("/api/auth/options",{cache:"no-store"}).then(r=>r.ok?r.json() as Promise<{passkey?:boolean;recovery?:boolean}>:{} as {passkey?:boolean;recovery?:boolean}).then(o=>{setPasskeyReady(o.passkey===true&&!!window.PublicKeyCredential);setRecoveryReady(o.recovery===true);}).catch(()=>{});},[]);
     useEffect(() => {
         if (!isPending && session && !busy) location.replace(session.user.username ? next : signupPath(next));
     }, [session, isPending, busy]);
@@ -52,7 +80,7 @@ export function SignIn() {
         <Field label={recovery?"Recovery code":"Authenticator code"}><Input key={String(recovery)} name="code" autoComplete="one-time-code" required inputMode={recovery?"text":"numeric"} pattern={recovery?undefined:"[0-9]{6}"} maxLength={recovery?64:6}/></Field>
     </AccountPage>;
     return <AccountPage title="Sign in" text="Welcome back." button="Sign in" busy={busy} error={error} onSubmit={signIn}
-        after={<>{passkeyReady&&<button type="button" className="mt-4 w-full rounded-full border border-slate-900 px-5 py-2.5 text-sm font-semibold hover:bg-slate-900 hover:text-white" disabled={busy} onClick={()=>void signInPasskey()}>Sign in with passkey</button>}
+        after={<>{recoveryReady&&<p className="mt-3 text-sm"><a className="underline" href="/signin?recover=1">Forgot your password?</a></p>}{passkeyReady&&<button type="button" className="mt-4 w-full rounded-full border border-slate-900 px-5 py-2.5 text-sm font-semibold hover:bg-slate-900 hover:text-white" disabled={busy} onClick={()=>void signInPasskey()}>Sign in with passkey</button>}
             <GoogleButton onError={setError} callbackURL={next}/>
             <AppleButton onError={setError} callbackURL={next}/>
             <p className="mt-6 text-sm text-slate-600">New here? <a href={signupPath(next)} className="font-semibold text-slate-900 underline underline-offset-4">Create an account</a></p></>}>
