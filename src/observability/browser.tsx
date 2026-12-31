@@ -12,10 +12,10 @@ export async function initBrowserMonitoring() {
         const cfg: BrowserConfig = typeof __UML_MONITORING_CONFIG__ !== "undefined" ? __UML_MONITORING_CONFIG__ :
             await fetch("/api/observability/config", { cache: "no-store", signal: AbortSignal.timeout(1500) }).then(r => r.json());
         if (!cfg.dsn) return;
+        const environment = safeEnvironment(cfg.environment);
+        const release = safeRelease(cfg.release);
         Sentry.init({
-            dsn: cfg.dsn,
-            environment: safeEnvironment(cfg.environment),
-            release: safeRelease(cfg.release),
+            dsn: cfg.dsn, environment, release,
             tracesSampleRate: cfg.sampleRate,
             dataCollection: privateDataCollection,
             defaultIntegrations: false,
@@ -30,7 +30,7 @@ export async function initBrowserMonitoring() {
             tracePropagationTargets: [],
             traceLifecycle: "stream",
             beforeSend: (event, hint) => scrubEvent(event, hint) as typeof event,
-            beforeSendSpan: scrubSpan,
+            beforeSendSpan: span => scrubSpan(span, { environment, release }),
             beforeBreadcrumb: () => null,
             replaysSessionSampleRate: 0,
             replaysOnErrorSampleRate: 0,

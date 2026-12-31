@@ -48,12 +48,20 @@ function scrubAttributes(data: Record<string, unknown> = {}) {
     if (typeof data["http.route"] === "string") result["http.route"] = safeRoute(data["http.route"]);
     return result;
 }
-export function scrubSpan(span: StreamedSpanJSON): StreamedSpanJSON {
+// These are deployment configuration values, not arbitrary span attributes.
+export type SpanDeploymentMetadata = { environment: string; release?: string };
+export function scrubSpan(span: StreamedSpanJSON, deployment?: SpanDeploymentMetadata): StreamedSpanJSON {
+    const attributes = scrubAttributes(span.attributes);
+    if (deployment) {
+        attributes["sentry.environment"] = safeEnvironment(deployment.environment);
+        const release = safeRelease(deployment.release);
+        if (release) attributes["sentry.release"] = release;
+    }
     return {
         trace_id: span.trace_id, span_id: span.span_id, parent_span_id: span.parent_span_id,
         name: safeName(span.name, span.attributes["sentry.op"]), status: span.status,
         is_segment: span.is_segment, start_timestamp: span.start_timestamp, end_timestamp: span.end_timestamp,
-        attributes: scrubAttributes(span.attributes),
+        attributes,
     };
 }
 export function scrubEvent(event: Event, hint?: EventHint): Event {

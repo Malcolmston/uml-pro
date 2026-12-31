@@ -7,9 +7,10 @@ export function createMonitoring(Sentry: SDK, flushOnRequest: boolean) {
     let active = false;
     try {
         if (dsn) {
+            const environment = safeEnvironment(process.env.SENTRY_ENVIRONMENT || process.env.VERCEL_ENV || process.env.NODE_ENV);
+            const release = safeRelease(process.env.SENTRY_RELEASE || process.env.VERCEL_GIT_COMMIT_SHA);
             Sentry.init({
-                dsn, environment: safeEnvironment(process.env.SENTRY_ENVIRONMENT || process.env.VERCEL_ENV || process.env.NODE_ENV),
-                release: safeRelease(process.env.SENTRY_RELEASE || process.env.VERCEL_GIT_COMMIT_SHA),
+                dsn, environment, release,
                 tracesSampleRate: sampleRate(process.env.SENTRY_TRACES_SAMPLE_RATE),
                 defaultIntegrations: false,
                 integrations: [Sentry.onUncaughtExceptionIntegration(), Sentry.onUnhandledRejectionIntegration()],
@@ -18,7 +19,7 @@ export function createMonitoring(Sentry: SDK, flushOnRequest: boolean) {
                 dataCollection: privateDataCollection,
                 traceLifecycle: "stream",
                 beforeSend: (event, hint) => scrubEvent(event, hint) as typeof event,
-                beforeSendSpan: scrubSpan,
+                beforeSendSpan: span => scrubSpan(span, { environment, release }),
                 beforeBreadcrumb: () => null,
                 tracePropagationTargets: [],
             });

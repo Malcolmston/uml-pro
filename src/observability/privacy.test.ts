@@ -40,6 +40,24 @@ describe("privacy-first Sentry telemetry", () => {
         expect(result.attributes["http.response.status_code"]).toBe(200);
         expect(JSON.stringify(result)).not.toContain("SECRET");
     });
+    test("span environment and release come only from validated deployment config", () => {
+        const span: StreamedSpanJSON = {
+            trace_id: "trace", span_id: "span", name: "GET /dashboard?SECRET",
+            status: "ok", is_segment: true, start_timestamp: 1, end_timestamp: 2,
+            attributes: { "sentry.op": "http.server", "sentry.environment": "SECRET", "sentry.release": "SECRET", "user.email": "SECRET" },
+        };
+        const scrubbed = scrubSpan(span, { environment: "preview", release: "3618e6e" });
+        expect(scrubbed.attributes["sentry.environment"]).toBe("preview");
+        expect(scrubbed.attributes["sentry.release"]).toBe("3618e6e");
+        expect(JSON.stringify(scrubbed)).not.toContain("SECRET");
+        const missing = scrubSpan(span);
+        expect(missing.attributes["sentry.environment"]).toBeUndefined();
+        expect(missing.attributes["sentry.release"]).toBeUndefined();
+        const invalid = scrubSpan(span, { environment: "SECRET", release: "https://example.com/SECRET" });
+        expect(invalid.attributes["sentry.environment"]).toBe("development");
+        expect(invalid.attributes["sentry.release"]).toBeUndefined();
+        expect(JSON.stringify(invalid)).not.toContain("SECRET");
+    });
     test("invalid sampling and release settings fail safely", () => {
         expect(sampleRate(undefined)).toBe(0.10);
         expect(sampleRate("0")).toBe(0);
