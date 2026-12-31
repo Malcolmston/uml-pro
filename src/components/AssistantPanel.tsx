@@ -1,123 +1,338 @@
-import {Choice} from "@/components/ui/select";
 import { useChat } from "@ai-sdk/react";
-import { faSparkles, faTrash, faXmark } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
+import { faSparkles, faTrash, faXmark, faExpand, faCompress } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { DefaultChatTransport } from "ai/ui";
 import { useEffect, useRef, useState } from "react";
 import { QUICK_ACTIONS } from "@/assistant/actions";
 import { contextOf } from "@/assistant/context";
+import { conversation, textOf } from "@/assistant/conversation";
 import type { ChatMessage } from "@/assistant/read-tools";
-import type { Scope } from "@/assistant/scope";
-import {usd,type BillingStatus} from "@/billing/plans";
+import { usd, type BillingStatus } from "@/billing/plans";
+import { preferredModel } from "@/billing/selection";
 import type { Saved } from "@/lib/saved";
 import { ChatText } from "./ChatText";
+import { DiagramProposal } from "./DiagramProposal";
 import { MentionInput } from "./MentionInput";
+import { ModelPicker } from "./ModelPicker";
 import { Button } from "./ui/button";
 
-const textOf = (m?: ChatMessage) => (m?.parts ?? []).map((p) => (p.type === "text" ? p.text : "")).join("");
+type Props = { saved: Saved; isOpen: boolean; onClose: () => void; onApply: (next: Saved) => void };
 
-type Props = { saved: Saved; isOpen: boolean; onClose: () => void };
-
-export function AssistantPanel({ saved, isOpen, onClose }: Props) {
-    // the diagram as it is when a question is sent, not when the chat was opened
-    const latest = useRef(saved);
-    const [billing,setBilling]=useState<BillingStatus>();
-    const [model,setModel]=useState("");
-    const modelRef=useRef("");
-    modelRef.current=model;
-    const refresh=()=>fetch("/api/billing",{cache:"no-store"}).then(async r=>{if(!r.ok)throw new Error();return r.json() as Promise<BillingStatus>}).then(b=>{
-        setBilling(b);setModel(m=>b.models.some(x=>x.id===m)?m:b.models[0]?.id??"");
-    }).catch(()=>setBilling(undefined));
-    useEffect(()=>{if(isOpen)void refresh();},[isOpen]);
-    const [scope,setScope]=useState<Scope>("mentioned");
-    const [notes,setNotes]=useState(false);
-    const [source,setSource]=useState(false);
-    const permissions=useRef({scope,notes,source});
-    permissions.current={scope,notes,source};
-    useEffect(() => { latest.current = saved; });
-    const [transport] = useState(() => new DefaultChatTransport<ChatMessage>({
-        api: "/api/chat",
-        prepareSendMessagesRequest: ({ messages }) => {
-            const question = textOf(messages.findLast((m) => m.role === "user"));
-            const {scope,notes,source}=permissions.current;
-            const history=[{role:"user",parts:[{type:"text",text:question}]}];
-            return { body: { messages:history,model:modelRef.current||undefined, context:contextOf(latest.current,question,scope,notes,source) } };
-        },
-    }));
-    const { messages, sendMessage, setMessages, regenerate, status, stop, error } = useChat<ChatMessage>({
-        transport,onFinish:()=>{void refresh();},
-    });
-    const canSend=!!billing&&billing.remaining>0&&!!model;
-    const isBusy = status === "submitted" || status === "streaming";
-    const classes = saved.diagram.nodes.map((n) => n.id);
-    const isEmpty = !classes.length;
-
-    const end = useRef<HTMLDivElement>(null);
-    useEffect(() => end.current?.scrollIntoView({ block: "end" }), [messages, status, isOpen]);
-
+export function AssistantPanel(props: Props) {
+    const [expanded, setExpanded] = useState(false);
+    const [extras, setExtras] = useState(false);
+    const [billing, setBilling] = useState<BillingStatus>();
+    const [chosen, setChosen] = useState("");
+    const [failed, setFailed] = useState(false);
+    const request = useRef(0);
+    const refresh = async () => {
+        const id = ++request.current;
+        setFailed(false);
+        try {
+            const r = await fetch("/api/billing", { cache: "no-store" });
+            if (!r.ok) throw Error();
+            const info: BillingStatus = await r.json();
+            if (id === request.current) setBilling(info);
+        } catch {
+            if (id === request.current) {
+                setFailed(true);
+                setBilling(undefined);
+            }
+        }
+    };
+    useEffect(() => {
+        if (props.isOpen) void refresh();
+    }, [props.isOpen]);
+    const model =
+        billing?.models.find((m) => m.id === chosen) ?? (billing && preferredModel(billing.models, billing.plan));
+    const { nodes, links, notes } = props.saved.diagram;
+    const hidden = [
+        nodes.filter((n) => n.hiddenFromAI).map((n) => n.id),
+        links.filter((l) => l.hiddenFromAI).map((l) => [l.from, l.to, l.type]),
+        notes?.filter((n) => n.hiddenFromAI).map((n) => n.id) ?? [],
+    ];
+    const count = hidden.reduce((total, items) => total + items.length, 0);
     return (
-        <aside aria-label="AI assistant" hidden={!isOpen}
-            className="editor-assistant flex flex-col bg-background [&[hidden]]:hidden">
-            <header className="flex items-center gap-2 border-b px-4 py-3">
-                <FontAwesomeIcon icon={faSparkles} className="text-violet-600" />
-                <h2 className="mr-auto font-semibold">AI assistant</h2>
-                <Button size="icon-sm" variant="ghost" aria-label="Clear chat" title="Clear chat" disabled={!messages.length}
-                    onClick={() => { void stop(); setMessages([]); }}><FontAwesomeIcon icon={faTrash} /></Button>
-                <Button size="icon-sm" variant="ghost" aria-label="Close assistant" title="Close" onClick={onClose}><FontAwesomeIcon icon={faXmark} /></Button>
-            </header>
+        <aside
+            aria-label="AI assistant"
+            hidden={!props.isOpen}
+            data-expanded={expanded}
+            className="editor-assistant flex flex-col bg-background [&[hidden]]:hidden"
+        >
+            {/* Reset both the transcript and draft when access changes, even with a request in flight. */}
+            <Conversation
+                key={JSON.stringify([extras, hidden])}
+                {...props}
+                {...{ billing, failed, refresh, model, setChosen, extras, setExtras, count, expanded, setExpanded }}
+            />
+        </aside>
+    );
+}
 
-            <div className="grid gap-2 border-b px-3 py-3 text-xs">
-                <label className="grid gap-1 font-medium">AI model
-                    <Choice className="rounded-md border bg-background p-2" value={model} disabled={isBusy||!billing} onValueChange={selected=>setModel(selected)}>
-                        <option value="" disabled>Select model</option>{billing?.models.map(m=><option key={m.id} value={m.id}>{m.id}</option>)}
-                    </Choice>
-                </label>
-                <p className="text-muted-foreground">{billing?usd(billing.remaining)+" AI credits remaining":"Sign in or retry to load AI credits."} · <a href="/account#billing" className="underline">Plans</a></p>
-                <label className="grid gap-1 font-medium">Diagram access
-                    <Choice className="rounded-md border bg-background p-2" disabled={isBusy} value={scope} onValueChange={selected=>{setScope(selected as Scope);setMessages([]);}}>
-                        <option value="none">No diagram data</option><option value="mentioned">Only @mentioned classes</option><option value="diagram">Current diagram</option>
-                    </Choice>
-                </label>
-                <div className="flex flex-wrap gap-3"><label><input type="checkbox" className="mr-1" checked={notes} disabled={scope==="none"||isBusy} onChange={e=>{setNotes(e.target.checked);setMessages([])}}/> Include notes</label><label><input type="checkbox" className="mr-1" checked={source} disabled={scope==="none"||isBusy} onChange={e=>{setSource(e.target.checked);setMessages([])}}/> Allow source previews</label></div>
-                <p className="text-muted-foreground">Read-only: code suggestions appear in chat. No files or diagrams are changed. Only the current question is sent; restate context for follow-ups.</p>
+type ChatProps = Props & {
+    billing?: BillingStatus;
+    failed: boolean;
+    refresh: () => Promise<void>;
+    model?: BillingStatus["models"][number];
+    setChosen: (id: string) => void;
+    extras: boolean;
+    setExtras: (v: boolean) => void;
+    count: number;
+    expanded: boolean;
+    setExpanded: (v: boolean) => void;
+};
+function Conversation({
+    saved,
+    isOpen,
+    onClose,
+    onApply,
+    billing,
+    failed,
+    refresh,
+    model,
+    setChosen,
+    extras,
+    setExtras,
+    count,
+    expanded,
+    setExpanded,
+}: ChatProps) {
+    const latest = useRef({ saved, model });
+    latest.current = { saved, model };
+    const base = useRef(saved);
+    const [transport] = useState(
+        () =>
+            new DefaultChatTransport<ChatMessage>({
+                api: "/api/chat",
+                prepareSendMessagesRequest: ({ messages }) => {
+                    base.current = latest.current.saved;
+                    return {
+                        body: {
+                            ...conversation(messages),
+                            model: latest.current.model?.id,
+                            context: contextOf(base.current, extras),
+                        },
+                    };
+                },
+            }),
+    );
+    const { messages, sendMessage, setMessages, regenerate, status, stop, error, clearError } = useChat<ChatMessage>({
+        transport,
+        onFinish: () => {
+            void refresh();
+        },
+    });
+    const canSend = !!billing && billing.remaining > 0 && !!model;
+    const isBusy = status === "submitted" || status === "streaming";
+    const classes = saved.diagram.nodes.filter((n) => !n.hiddenFromAI).map((n) => n.id);
+    const end = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (isOpen) end.current?.scrollIntoView({ block: "end" });
+    }, [messages, status, isOpen]);
+    const send = (text: string, label?: string) => {
+        if (canSend && !isBusy) void sendMessage({ text, metadata: { label } });
+    };
+    return (
+        <>
+            <header className="flex shrink-0 items-center gap-1 border-b px-3 py-2.5">
+                <span className="grid size-8 place-items-center rounded-xl bg-violet-100 text-sm text-violet-700">
+                    <FontAwesomeIcon icon={faSparkles} />
+                </span>
+                <h2 className="mr-auto ml-1.5 text-sm font-semibold">AI assistant</h2>
+                <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label="Clear chat"
+                    title="Clear chat"
+                    disabled={!messages.length || isBusy}
+                    onClick={() => {
+                        setMessages([]);
+                        clearError();
+                    }}
+                >
+                    <FontAwesomeIcon icon={faTrash} />
+                </Button>
+                <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={expanded ? "Shrink assistant" : "Expand assistant"}
+                    title={expanded ? "Shrink" : "Expand"}
+                    onClick={() => setExpanded(!expanded)}
+                >
+                    <FontAwesomeIcon icon={expanded ? faCompress : faExpand} />
+                </Button>
+                <Button size="icon-sm" variant="ghost" aria-label="Close assistant" title="Close" onClick={onClose}>
+                    <FontAwesomeIcon icon={faXmark} />
+                </Button>
+            </header>
+            <div className="flex shrink-0 items-center justify-between gap-2 bg-slate-50 px-2 py-1.5">
+                {billing ? (
+                    <>
+                        <ModelPicker billing={billing} model={model} onSelect={setChosen} busy={isBusy} />
+                        <a href="/account#billing" className="mr-2 shrink-0 text-xs text-slate-600 hover:underline">
+                            {usd(billing.remaining)} left
+                        </a>
+                    </>
+                ) : failed ? (
+                    <button className="p-2 text-xs text-red-700" onClick={() => void refresh()}>
+                        Couldn’t load AI credits. Retry
+                    </button>
+                ) : (
+                    <p className="p-2 text-xs">Loading models…</p>
+                )}
             </div>
-            <div role="log" aria-label="Chat" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
+            <div
+                role="log"
+                aria-label="Chat"
+                className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere]"
+            >
                 {!messages.length && (
-                    <p className="text-sm leading-6 text-muted-foreground">
-                        {isEmpty ? "Describe what you want to build to get code suggestions." : "Ask about your model or type @ to share a class."}
-                        {" "}Only the scope you select is sent for this request.
+                    <div className="my-auto grid gap-3 py-2">
+                        <h3 className="text-lg font-semibold tracking-tight">
+                            {classes.length ? "How can I help with this diagram?" : "What should we model?"}
+                        </h3>
+                        <p className="text-sm leading-5 text-slate-600">
+                            {classes.length
+                                ? "Ask about a class with @ or describe an edit."
+                                : "Describe your system, including any custom elements."}{" "}
+                            Review changes before applying them.
+                        </p>
+                        {classes.length > 0 && (
+                            <div role="group" aria-label="Quick actions" className="flex flex-wrap gap-2">
+                                {QUICK_ACTIONS.map((a) => (
+                                    <button
+                                        key={a.label}
+                                        type="button"
+                                        disabled={!canSend || isBusy}
+                                        onClick={() => send(a.prompt, a.label)}
+                                        className="flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium hover:bg-accent disabled:opacity-50"
+                                    >
+                                        <FontAwesomeIcon icon={a.icon} style={{ color: a.color }} />
+                                        {a.label}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                        <p className="text-xs leading-5 text-slate-500">
+                            The assistant sees the current diagram. Right-click an element to hide it from AI. Changing
+                            access clears this chat.
+                        </p>
+                    </div>
+                )}
+                {messages.map((m, index) =>
+                    m.role === "user" ? (
+                        <div
+                            key={m.id}
+                            className="max-w-[88%] self-end rounded-2xl rounded-br-sm bg-violet-100 px-3 py-1.5"
+                        >
+                            <ChatText text={m.metadata?.label ?? textOf(m)} classes={classes} />
+                        </div>
+                    ) : (
+                        <div key={m.id} className="grid gap-3 empty:hidden">
+                            {m.parts.map((p, i) => {
+                                if (p.type === "text") return <ChatText key={i} text={p.text} classes={classes} />;
+                                if (p.type === "tool-ask_question" && p.state === "input-available")
+                                    return (
+                                        <div key={i} className="grid gap-2">
+                                            <ChatText text={p.input.question} classes={classes} />
+                                            {index === messages.length - 1 && (
+                                                <>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {p.input.choices?.map((choice, j) => (
+                                                            <button
+                                                                key={j}
+                                                                disabled={isBusy || !canSend}
+                                                                onClick={() => send(choice)}
+                                                                className="rounded-xl border border-violet-200 p-2 text-left text-sm text-violet-800 hover:bg-violet-50"
+                                                            >
+                                                                {choice}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                    <span className="text-xs text-slate-500">
+                                                        Type your own answer below.
+                                                    </span>
+                                                </>
+                                            )}
+                                        </div>
+                                    );
+                                if (p.type === "tool-propose_changes" && p.state === "input-available")
+                                    return index === messages.length - 1 && !isBusy && !error ? (
+                                        <DiagramProposal
+                                            key={p.toolCallId}
+                                            base={base.current}
+                                            current={saved}
+                                            input={p.input}
+                                            extras={extras}
+                                            onApply={onApply}
+                                        />
+                                    ) : null;
+                                if ("state" in p && p.state === "output-error")
+                                    return (
+                                        <p key={i} className="text-sm text-red-700">
+                                            The model couldn’t complete this step. Try rephrasing.
+                                        </p>
+                                    );
+                                return null;
+                            })}
+                        </div>
+                    ),
+                )}
+                {status === "ready" &&
+                    messages.at(-1)?.role === "assistant" &&
+                    !messages
+                        .at(-1)
+                        ?.parts.some(
+                            (p) =>
+                                (p.type === "text" && p.text.trim()) ||
+                                p.type === "tool-ask_question" ||
+                                p.type === "tool-propose_changes" ||
+                                ("state" in p && p.state === "output-error"),
+                        ) && (
+                        <p role="status" className="text-sm text-slate-600">
+                            The model stopped before answering. Try a smaller request or another model.
+                        </p>
+                    )}
+                {isBusy && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                        Thinking…
                     </p>
                 )}
-                {messages.map((m) => m.role === "user" ? (
-                    <div key={m.id} className="max-w-[85%] self-end rounded-2xl rounded-br-sm bg-violet-100 px-3 py-1.5"><ChatText text={m.metadata?.label ?? textOf(m)} classes={classes} /></div>
-                ) : (
-                    <div key={m.id} className="grid gap-3">
-                        {m.parts.map((p, i) => {
-                            if (p.type === "text") return <ChatText key={i} text={p.text} classes={classes} />;
-                            if (p.type.startsWith("tool-")) return <p key={i} className="text-xs text-muted-foreground">Read-only diagram lookup</p>;
-                            return null;
-                        })}
-                    </div>
-                ))}
-                {status === "submitted" && <p role="status" className="animate-pulse text-sm text-muted-foreground">Thinking</p>}
                 {error && (
-                    <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-                        {error.message || "The assistant couldn't answer."}
-                        <Button size="sm" variant="outline" disabled={!canSend} onClick={() => void regenerate()}>Try again</Button>
+                    <div role="alert" className="grid gap-2 text-sm text-red-700">
+                        {error.message || "The assistant couldn’t answer."}
+                        <Button size="sm" variant="outline" disabled={!canSend} onClick={() => void regenerate()}>
+                            Try again
+                        </Button>
                     </div>
                 )}
                 <div ref={end} />
             </div>
-
-            <div role="group" aria-label="Quick actions" className="flex flex-wrap gap-1.5 border-t p-3 pb-0">
-                {QUICK_ACTIONS.map((a) => (
-                    <button key={a.label} type="button" disabled={!canSend || isBusy || isEmpty || scope!=="diagram"} onClick={() => void sendMessage({ text: a.prompt, metadata: { label: a.label } })}
-                        className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
-                        <FontAwesomeIcon icon={a.icon} style={{ color: a.color }} /> {a.label}
-                    </button>
-                ))}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-t px-4 pt-3 text-xs text-slate-600">
+                <label className="flex items-center gap-2">
+                    <input
+                        type="checkbox"
+                        className="size-4 accent-violet-600"
+                        checked={extras}
+                        disabled={isBusy}
+                        onChange={(e) => setExtras(e.target.checked)}
+                    />
+                    Include notes and source previews
+                </label>
+                {count > 0 && <span>{count} hidden</span>}
+                {billing && billing.remaining <= 0 && (
+                    <a href="/account#billing" className="underline">
+                        Out of AI credits · View plans
+                    </a>
+                )}
             </div>
-            <MentionInput classes={classes} isBusy={isBusy} disabled={!canSend} onSend={(text) => void sendMessage({ text })} onStop={() => void stop()} />
-        </aside>
+            <MentionInput
+                classes={classes}
+                isBusy={isBusy}
+                disabled={!canSend}
+                onSend={send}
+                onStop={() => void stop()}
+            />
+        </>
     );
 }

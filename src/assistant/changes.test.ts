@@ -59,11 +59,11 @@ test("later changes can use earlier ones, and a bad one stops nothing", () => {
     expect(saved.diagram.links.length).toBe(4);
 });
 
-test("the assistant gets only mentioned classes with safe defaults", () => {
+test("the assistant gets the visible diagram with safe defaults", () => {
     expect(mentionsIn("compare @Order, (@Item) and @Orders", ["Order", "Item", "Status"])).toEqual(["Order", "Item"]);
-    const context = contextOf(start, "what does @Order do");
-    expect(context.diagram.nodes.map(n=>n.id)).toEqual(["Order"]);
-    expect(context.diagram.links).toEqual([]);
+    const context = contextOf(start);
+    expect(context.diagram.nodes).toEqual(demo.nodes);
+    expect(context.diagram.links).toEqual(demo.links);
     expect(context.diagram.notes).toEqual([]);
     expect(context.includeSource).toBe(false);
 });

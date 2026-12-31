@@ -15,7 +15,7 @@ bun run build    # the pages, in dist/
 
 ## The AI assistant
 
-The AI button in the editor uses [Vercel AI Gateway](https://vercel.com/docs/ai-gateway). On Vercel it signs in by itself. To use it on your own computer, make a key in the Vercel dashboard under AI Gateway and put it in `.env` as `AI_GATEWAY_API_KEY=...`. `AI_GATEWAY_MODEL` picks another model.
+The AI button in the editor uses [Vercel AI Gateway](https://vercel.com/docs/ai-gateway). On Vercel it signs in by itself. To use it on your own computer, make a key in the Vercel dashboard under AI Gateway and put it in `.env` as `AI_GATEWAY_API_KEY=...`. Paid plans prefer the latest available Claude Sonnet. Free uses economy models. The server checks the selected model against the current plan.
 
 The assistant requires a verified account and available AI credits. Keep a project budget in AI Gateway as an additional safeguard.
 
@@ -89,7 +89,7 @@ Checkout displays Stripe's embedded payment form in the account page (card metho
 
 Vercel deployment protection may block external preview webhook delivery. Keep it enabled: do not expose protection bypass tokens in webhook URLs. Use an isolated local test forwarding path until a durable isolated webhook ingress is configured. Production supports signed direct events but no automatic refunds, disputes resolution, plan upgrades/downgrades, or automatic overages. Operational reconciliation and review are required; no direct card handling.
 
-Assistant prompts are defined in `src/assistant/prompts/instructions.md` and `read-tools.md`. They describe permissions; enforcement is in the server snapshot validator and fixed read-only tool implementations. Chat history remains on screen but only the latest question is sent, so earlier shared material isn't silently reintroduced. The AI cannot edit a diagram or execute code.
+The assistant sends recent chat text and the visible diagram. The editor excludes hidden elements before sending, and the server filters the snapshot again. Notes and generated source previews share an opt-in checkbox. Changing access starts a fresh conversation. Hiding from AI does not change project or gallery visibility. The model can ask questions or propose a batch of diagram operations. The editor validates and previews that batch before the user applies it as one undo step. The tools cannot execute code or access files.
 
 ## Sentry observability (opt-in)
 The React page entrypoints and every Vercel API/protected-page function plus Bun routes use Sentry. A React error boundary offers a reload recovery; uncaught exceptions and rejected promises, server errors, route latency/status and page-load/browser performance are instrumented. Set the following environment keys for the intended environment (start with Preview; never paste the private token into a browser variable):

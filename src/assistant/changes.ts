@@ -20,6 +20,7 @@ const find = (diagram: Diagram, name: string): UmlNode => {
 // everything a class says, one line each, to compare it before and after
 const factsOf = (n: UmlNode, diagram: Diagram): string[] => [
     `kind: ${n.kind}`,
+    ...(n.stereotype ? [`stereotype: ${n.stereotype}`] : []),
     ...(n.package ? [`package: ${n.package}`] : []),
     ...(n.host ? [`host: ${n.host}`] : []),
     ...(n.tags ?? []).map((t) => `tag: ${t}`),
@@ -37,7 +38,7 @@ function compare(before: string[], after: string[]): Line[] {
 
 function edited(diagram: Diagram, old: UmlNode, c: Extract<Change, { action: "addClass" | "editClass" }>, id: string): UmlNode {
     if (id !== old.id || c.action === "addClass") {
-        if (!isClassName(id)) throw new Error(`"${id}" can't be the name of a class.`);
+        if (!isClassName(id) || Object.hasOwn(Object.prototype, id)) throw new Error(`"${id}" can't be the name of a class.`);
         if (diagram.nodes.some((n) => n.id === id)) throw new Error(`There is already a class called ${id}.`);
     }
     if (c.package && !isPackage(c.package)) throw new Error(`"${c.package}" can't be the name of a package.`);
@@ -51,7 +52,7 @@ function edited(diagram: Diagram, old: UmlNode, c: Extract<Change, { action: "ad
     if (problem) throw new Error(problem);
     return {
         ...old, id, kind, fields, methods,
-        stereotype: kind === old.kind ? old.stereotype : undefined,
+        stereotype: c.stereotype === undefined ? (kind === old.kind ? old.stereotype : undefined) : c.stereotype.trim() || undefined,
         package: (c.package ?? old.package) || undefined,
         host: (c.host ?? old.host) || undefined,
         tags: c.tags ? (c.tags.length ? [...new Set(c.tags)] : undefined) : old.tags,
@@ -83,7 +84,7 @@ function run({ diagram, offsets }: Saved, c: Change): Result {
             const box = layout(diagram, {}, offsets, 0).boxes.find((b) => b.node.id === c.name)!;
             const old = offsets[c.name] ?? { x: 0, y: 0 };
             const moved = { x: old.x + Math.max(box.min.x, c.x) - box.x, y: old.y + Math.max(box.min.y, c.y) - box.y };
-            return { tone: "edit", title: `Move ${c.name}`, lines: [], diagram, offsets: { ...offsets, [c.name]: moved } };
+            return { tone: "edit", title: `Move ${c.name} to (${c.x}, ${c.y})`, lines: [], diagram, offsets: { ...offsets, [c.name]: moved } };
         }
         case "addLink": {
             find(diagram, c.from);

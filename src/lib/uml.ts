@@ -21,7 +21,7 @@ export type LanguageId =
 // a runtime or program that classes live in, drawn as a block around them
 export type UmlHost = { id: string; language: LanguageId; level: number };
 
-export type UmlNode = {
+export type UmlNode = { hiddenFromAI?: boolean;
     id: string;
     kind: Kind;
     level: number; // 0 is the top of its package, host or diagram
@@ -35,10 +35,10 @@ export type UmlNode = {
 };
 
 // "from" is the child or owner, "to" is the parent or part
-export type UmlLink = { from: string; to: string; type: Relation; label?: string };
+export type UmlLink = { hiddenFromAI?: boolean; from: string; to: string; type: Relation; label?: string };
 
 // a card with text; "on" is the class it is about
-export type UmlNote = { id: string; kind: "note" | "error"; text: string; on?: string };
+export type UmlNote = { hiddenFromAI?: boolean; id: string; kind: "note" | "error"; text: string; on?: string };
 
 export type Diagram = { hosts: UmlHost[]; nodes: UmlNode[]; links: UmlLink[]; notes?: UmlNote[] };
 

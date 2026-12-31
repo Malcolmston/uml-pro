@@ -53,6 +53,12 @@ export function UmlDiagram({ diagram, offsets, setOffsets, change, onView, onEdi
     // the controls that boxes and frames share
     const commonItems = (id: string, list: UmlNode[]) => [
         ...groupItems(list),
+        {
+            label: list.every(n => n.hiddenFromAI) ? "Show to AI" : "Hide from AI",
+            onSelect: () => change(d => ({
+                ...d, nodes: d.nodes.map(n => list.includes(n) ? { ...n, hiddenFromAI: !list.every(item => item.hiddenFromAI) || undefined } : n),
+            })),
+        },
         { label: "Reset position", onSelect: () => setOffsets(({ [id]: _, ...rest }) => rest), disabled: !offsets[id] },
         "separator" as const,
         { label: "Delete", onSelect: () => change((d) => removeNodes(d, list.map((n) => n.id))), danger: true },
@@ -102,6 +108,12 @@ export function UmlDiagram({ diagram, offsets, setOffsets, change, onView, onEdi
 
                         return (
                             <DiagramMenu key={`${from}-${to}-${type}`} items={[
+                                {
+                                    label: link.hiddenFromAI ? "Show to AI" : "Hide from AI",
+                                    onSelect: () => change(d => ({
+                                        ...d, links: d.links.map(l => l === link ? { ...l, hiddenFromAI: !l.hiddenFromAI || undefined } : l),
+                                    })),
+                                },
                                 { label: "Swap direction", onSelect: () => change((d) => swapLink(d, link)) },
                                 { label: "Delete", onSelect: () => change((d) => removeLink(d, link)), danger: true },
                             ]}>
@@ -147,6 +159,12 @@ export function UmlDiagram({ diagram, offsets, setOffsets, change, onView, onEdi
                         return (
                             <DiagramMenu key={id} items={[
                                 { label: "Edit", onSelect: edit },
+                                {
+                                    label: box.note.hiddenFromAI ? "Show to AI" : "Hide from AI",
+                                    onSelect: () => change(d => ({
+                                        ...d, notes: d.notes?.map(n => n === box.note ? { ...n, hiddenFromAI: !n.hiddenFromAI || undefined } : n),
+                                    })),
+                                },
                                 { label: "Reset position", onSelect: () => setOffsets(({ [id]: _, ...rest }) => rest), disabled: !offsets[id] },
                                 "separator",
                                 { label: "Delete", onSelect: () => change((d) => removeNote(d, box.note.id)), danger: true },

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { pool } from "../accounts/server";
 import { allowance, freePeriod, type Plan, type ChangeQuote } from "./plans";
+import { preferredModel } from "./selection";
 import { estimateHold, modelsFor } from "./models";
 export async function transaction<T>(fn: (db: PoolClient) => Promise<T>) {
     const db = await pool.connect();
@@ -80,7 +81,7 @@ export async function reserve(id: string, modelId: string | undefined, requestBy
     const models = await modelsFor(current.plan);
     const model = modelId
         ? models.find((m) => m.id === modelId)
-        : (models.find((m) => m.id === "openai/gpt-5.4-mini") ?? models[0]);
+        : preferredModel(models, current.plan);
     if (!model) return { error: "This model is not available on your plan.", status: 403 } as const;
     const hold = estimateHold(model, requestBytes);
     return transaction(async (db) => {

@@ -55,7 +55,7 @@ export function App({cloud}:{cloud:ProjectDocument}) {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === "Escape") setLink(null);
             // leave undo alone while someone is typing
-            if (open || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+            if (open || (e.target instanceof HTMLElement && e.target.closest("input,textarea,[contenteditable]")) || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
             e.preventDefault();
             (e.shiftKey ? redo : undo)();
         };
@@ -118,7 +118,7 @@ export function App({cloud}:{cloud:ProjectDocument}) {
                 )}
                 <footer className="editor-status"><span>{diagram.nodes.length} {diagram.nodes.length === 1 ? "class" : "classes"} · {diagram.links.length} {diagram.links.length === 1 ? "connection" : "connections"}</span><span>{listed?"Public gallery":"Cloud project"}</span></footer>
             </main>
-            <AssistantPanel saved={{ diagram, offsets }} isOpen={isAsking} onClose={() => setIsAsking(false)} />
+            <AssistantPanel onApply={replace} saved={{ diagram, offsets }} isOpen={isAsking} onClose={() => setIsAsking(false)} />
             </div>
 
             {open?.view === "edit" && (

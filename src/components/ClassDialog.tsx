@@ -17,6 +17,7 @@ type Props = { node: UmlNode; isNew: boolean; diagram: Diagram; onSave: (node: U
 export function ClassDialog({ node, isNew, diagram, onSave, onClose }: Props) {
     const [name, setName] = useState(node.id);
     const [kind, setKind] = useState(node.kind);
+    const [stereotype, setStereotype] = useState(node.stereotype ?? "");
     const [host, setHost] = useState(node.host ?? "");
     const [pkg, setPkg] = useState(node.package ?? "");
     const [tags, setTags] = useState((node.tags ?? []).join(", "));
@@ -30,7 +31,7 @@ export function ClassDialog({ node, isNew, diagram, onSave, onClose }: Props) {
         ...node, id, kind,
         host: host || undefined,
         package: pkg.trim() || undefined,
-        stereotype: kind === node.kind ? node.stereotype : undefined,
+        stereotype: stereotype.trim() || undefined,
         tags: readTags(tags).length ? readTags(tags) : undefined,
         constants: kind === "enum" ? constants.split(/[,\s]+/).filter(Boolean) : undefined,
         fields: fields.map(trimmed),
@@ -63,10 +64,11 @@ export function ClassDialog({ node, isNew, diagram, onSave, onClose }: Props) {
                 <div className="grid grid-cols-2 gap-3">
                     <Field label="Name"><Input value={name} autoFocus onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} /></Field>
                     <Field label="Kind">
-                        <Choice value={kind} onValueChange={selected=> setKind(selected as Kind)}>
+                        <Choice value={kind} onValueChange={selected=> {setKind(selected as Kind); setStereotype("");}}>
                             {KIND_TOOLS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
                         </Choice>
                     </Field>
+                    <Field label="Custom stereotype"><Input value={stereotype} maxLength={100} placeholder="e.g. service" onChange={e => setStereotype(e.target.value)} /></Field>
                     <Field label="Package"><Input value={pkg} placeholder="com.example.app" onChange={(e) => setPkg(e.target.value)} /></Field>
                     <Field label="Tags"><Input value={tags} placeholder="core, needs review" onChange={(e) => setTags(e.target.value)} /></Field>
                     {diagram.hosts.length > 0 && (

@@ -17,7 +17,7 @@ export const freePeriod = (date = new Date(), paidEnd?: Date | null) => {
 };
 export const usd = (micros: number) =>
     (micros / MICROS).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
-export type ModelOption = { id: string; name: string; input: number; output: number; cacheWrite: number };
+export type ModelOption = { id: string; name: string; input: number; output: number; cacheWrite: number; contextWindow?: number; reasoning?: boolean };
 export type BillingStatus = {
     plan: Plan;
     allowance: number;

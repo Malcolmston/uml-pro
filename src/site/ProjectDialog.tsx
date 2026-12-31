@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
 import { Field } from "@/components/Field";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { newProject, type Project } from "@/lib/projects";
 import { fullPrivate, type WorkspaceUsage } from "@/projects/limits";
@@ -21,6 +22,17 @@ export function ProjectDialog({ project, usage, busy, problem, onSave, onClose }
     const [draft] = useState(() => project ?? newProject("Untitled project", ""));
     const [name, setName] = useState(draft.name);
     const [description, setDescription] = useState(draft.description);
+    const descriptionBox = useRef<HTMLTextAreaElement>(null);
+    useLayoutEffect(() => {
+        const box = descriptionBox.current!;
+        const resize = () => {
+            box.style.height = "auto";
+            box.style.height = box.scrollHeight + box.offsetHeight - box.clientHeight + "px";
+        };
+        resize();
+        window.addEventListener("resize", resize);
+        return () => window.removeEventListener("resize", resize);
+    }, [description]);
     const [error, setError] = useState("");
     const [listed, setListed] = useState(false);
     const full = !project && fullPrivate(usage);
@@ -42,8 +54,11 @@ export function ProjectDialog({ project, usage, busy, problem, onSave, onClose }
                         onChange={(e) => setName(e.target.value)}
                     />
                 </Field>
-                <Field label="Description">
-                    <Input
+                <Field label="Description" help={`${description.length} / 200 characters`}>
+                    <Textarea
+                        ref={descriptionBox}
+                        rows={3}
+                        className="min-h-20 max-h-[40dvh] resize-none leading-5 [overflow-wrap:anywhere]"
                         value={description}
                         maxLength={200}
                         placeholder="Optional"
