@@ -2,6 +2,7 @@ import { faApple } from "@awesome.me/kit-ab2f5093a4/icons/classic/brands";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useState } from "react";
 import { account } from "@/accounts/client";
+import { socialCallbacks } from "./post-signin";
 
 export function AppleButton({onError,callbackURL="/dashboard"}:{onError:(message:string)=>void;callbackURL?:string}) {
     const [ready,setReady]=useState(false);
@@ -14,7 +15,7 @@ export function AppleButton({onError,callbackURL="/dashboard"}:{onError:(message
     const signIn=async()=>{
         setBusy(true);
         try {
-            const {error}=await account.signIn.social({provider:"apple",callbackURL,newUserCallbackURL:"/signup",errorCallbackURL:"/signin"});
+            const {error}=await account.signIn.social({provider:"apple",...socialCallbacks(location.origin, callbackURL)});
             if(error){onError(error.message||"Apple sign-in failed. Try again.");setBusy(false);}
         } catch {onError("Apple sign-in is unavailable. Try again.");setBusy(false);}
     };

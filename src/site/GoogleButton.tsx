@@ -2,6 +2,7 @@ import { faGoogle } from "@awesome.me/kit-ab2f5093a4/icons/classic/brands";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useState } from "react";
 import { account } from "@/accounts/client";
+import { socialCallbacks } from "./post-signin";
 
 // only there when the server has the keys for Google
 export function GoogleButton({ onError, callbackURL = "/dashboard" }: { onError: (message: string) => void; callbackURL?: string }) {
@@ -17,7 +18,7 @@ export function GoogleButton({ onError, callbackURL = "/dashboard" }: { onError:
     const signIn = async () => {
         setBusy(true);
         try {
-            const { error } = await account.signIn.social({ provider: "google", callbackURL, newUserCallbackURL: "/signup", errorCallbackURL: "/signin" });
+            const { error } = await account.signIn.social({ provider: "google", ...socialCallbacks(location.origin, callbackURL) });
             if (error) { onError(error.message ?? "Google sign-in didn't work. Try again."); setBusy(false); }
         } catch { onError("Google sign-in is unavailable. Try again."); setBusy(false); }
     };
