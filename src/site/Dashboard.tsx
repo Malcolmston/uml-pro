@@ -18,10 +18,12 @@ export function Dashboard() {
     const userId = useAccountId()!;
     const [projects, setProjects] = useState(() => listProjects(userId));
     const [search, setSearch] = useState("");
+    const [sort, setSort] = useState<"recent" | "name">("recent");
+    const [view, setView] = useState<"grid" | "list">("grid");
     const [dialog, setDialog] = useState<{ project?: Project } | null>(wantsNew ? {} : null);
     const [deleted, setDeleted] = useState<{ project: Project; saved: Saved | null } | null>(null);
     const [error, setError] = useState("");
-    const shown = projects.filter((p) => matches(p, search));
+    const shown = projects.filter((p) => matches(p, search)).sort((a,b) => sort === "name" ? a.name.localeCompare(b.name) : b.updated - a.updated);
 
     // projects can change in another tab, or in the editor before coming back
     useEffect(() => {
@@ -52,11 +54,14 @@ export function Dashboard() {
     };
     const save = (project: Project) => {
         const isNew = !dialog?.project;
-        closeDialog();
-        if (store(() => saveProject(userId, project)) && isNew) location.href = `/editor?project=${project.id}`;
+        if (store(() => saveProject(userId, project))) {
+            closeDialog();
+            if (isNew) location.href = `/editor?project=${encodeURIComponent(project.id)}`;
+        }
     };
     const copy = (p: Project) => store(() => saveProject(userId, newProject(`${p.name} copy`, p.description), openProject(userId, p.id)));
     const remove = (project: Project) => {
+        if (!window.confirm(`Delete "${project.name}" from your workspace?`)) return;
         const saved = openProject(userId, project.id);
         if (store(() => removeProject(userId, project.id))) setDeleted({ project, saved });
     };
@@ -66,52 +71,39 @@ export function Dashboard() {
 
     return (
         <Page>
-            <Header tabs={[["Home", "/"], ["Dashboard", "/dashboard"], ["Demo", "/editor?demo"]]} />
-
-            <main className="mx-auto w-full max-w-6xl px-6 pb-12">
-                <div className="flex flex-wrap items-end justify-between gap-6">
-                    <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.35em] text-amber-700">Dashboard</p>
-                        <h1 className="mt-3 text-4xl font-semibold text-balance">Every blueprint in one place.</h1>
-                        <p className="mt-3 text-slate-700">Projects are saved on this device, separately for your account.</p>
+            <Header tabs={[["Workspace", "/dashboard"], ["Demo", "/editor?demo"]]} />
+            <main className="workspace-layout">
+                <aside className="workspace-sidebar" aria-label="Workspace navigation">
+                    <p>WORKSPACE</p>
+                    <a href="/dashboard" aria-current="page" className="workspace-active"><span aria-hidden="true">▦</span> My projects <span className="workspace-count">{projects.length}</span></a>
+                    <a href="/editor?demo"><span aria-hidden="true">◇</span> Example diagram</a>
+                    <button className="site-button site-button-outline mt-4 w-full" onClick={() => setDialog({})}><FontAwesomeIcon icon={faPlus} /> New project</button>
+                    <div className="workspace-storage"><strong>On this device</strong><p>Your diagrams are saved in this browser for your account. They do not sync between devices yet.</p></div>
+                </aside>
+                <section className="workspace-main" aria-labelledby="workspace-title">
+                    <div className="workspace-heading">
+                        <div><h1 id="workspace-title">My projects</h1><p>Manage your diagrams and software models.</p></div>
+                        <button type="button" onClick={() => setDialog({})} className="site-button site-button-primary"><FontAwesomeIcon icon={faPlus} /> New project</button>
                     </div>
-                    <button type="button" onClick={() => setDialog({})}
-                        className="rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white outline-none transition hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2">
-                        <FontAwesomeIcon icon={faPlus} /> New project
-                    </button>
-                </div>
-
-                {projects.length > 0 && (
-                    <label className="relative mt-8 block max-w-sm">
-                        <span className="sr-only">Search projects</span>
-                        <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-slate-500" />
-                        <Input type="search" value={search} placeholder="Search projects" onChange={(e) => setSearch(e.target.value)} className="h-10 rounded-full bg-white pl-10" />
-                    </label>
-                )}
-
-                <p role="alert" className="mt-6 text-sm font-semibold text-red-700 empty:hidden">{error}</p>
-                {deleted && (
-                    <p role="status" className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm">
-                        Deleted {deleted.project.name}.
-                        <button type="button" onClick={restore} className="font-semibold underline underline-offset-4">Undo</button>
-                    </p>
-                )}
-
-                {projects.length === 0 && (
-                    <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
-                        <h2 className="text-2xl font-semibold">No projects yet</h2>
-                        <p className="mb-6 mt-3 text-slate-600">Create one to start modeling your first system, or look around the demo.</p>
-                        <LinkButton href="/editor?demo" outline>View demo</LinkButton>
+                    <div className="workspace-filters">
+                        <label className="workspace-search">
+                            <span className="sr-only">Search projects</span><FontAwesomeIcon icon={faMagnifyingGlass} />
+                            <Input type="search" value={search} placeholder="Search projects…" onChange={(e) => setSearch(e.target.value)} className="border-0 shadow-none bg-transparent focus-visible:ring-0" />
+                        </label>
+                        <div className="workspace-controls">
+                            <label className="workspace-sort"><span className="sr-only">Sort projects</span><select value={sort} onChange={e => setSort(e.target.value as typeof sort)}><option value="recent">Recently updated</option><option value="name">Name A–Z</option></select></label>
+                            <div className="workspace-view" aria-label="Project layout"><button aria-pressed={view === "grid"} onClick={() => setView("grid")} title="Grid view" aria-label="Grid view">▦</button><button aria-pressed={view === "list"} onClick={() => setView("list")} title="List view" aria-label="List view">☰</button></div>
+                        </div>
                     </div>
-                )}
-                {projects.length > 0 && shown.length === 0 && <p className="mt-8 text-slate-700">No project matches your search.</p>}
-                <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {shown.map((p) => (
-                        <ProjectCard key={p.id} project={p} onEdit={() => setDialog({ project: p })} onCopy={() => copy(p)} onDelete={() => remove(p)} />
-                    ))}
-                </ul>
+                    <p role="alert" className="mt-4 text-sm font-semibold text-red-700 empty:hidden">{error}</p>
+                    {deleted && <div role="status" className="workspace-toast">Deleted {deleted.project.name}. <button type="button" onClick={restore}>Undo</button></div>}
+                    {projects.length === 0 ? (
+                        <div className="workspace-empty"><div className="workspace-empty-icon" aria-hidden="true">◇</div><h2>Create your first project</h2><p>Start with a blank diagram, then add classes, connect relationships or import existing source code.</p><button className="site-button site-button-primary" onClick={() => setDialog({})}><FontAwesomeIcon icon={faPlus} /> New project</button><LinkButton href="/editor?demo" outline>Explore sample</LinkButton></div>
+                    ) : shown.length === 0 ? <div className="workspace-empty"><h2>No matching projects</h2><p>Try another search term.</p><button onClick={() => setSearch("")} className="site-button site-button-outline">Clear search</button></div> : (
+                        <><p className="workspace-results">{shown.length} {shown.length === 1 ? "project" : "projects"}</p><ul className="workspace-projects" data-view={view}>{shown.map(p => <ProjectCard key={p.id} project={p} onEdit={() => setDialog({ project: p })} onCopy={() => copy(p)} onDelete={() => remove(p)} />)}</ul></>
+                    )}
+                </section>
             </main>
-
             {dialog && <ProjectDialog project={dialog.project} onSave={save} onClose={closeDialog} />}
         </Page>
     );
