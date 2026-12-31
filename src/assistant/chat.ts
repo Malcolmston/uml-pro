@@ -1,13 +1,18 @@
-import { convertToModelMessages, createUIMessageStreamResponse, safeValidateUIMessages, streamText, toUIMessageStream, type LanguageModel } from "ai";
+import { createUIMessageStreamResponse, streamText, stepCountIs, toUIMessageStream, type LanguageModel } from "ai";
 import { z } from "zod";
 import instructions from "./prompts/instructions.md" with { type: "text" };
-import { tools, type ChatMessage } from "./schema";
+import readInstructions from "./prompts/read-tools.md" with { type:"text" };
+import { makeReadTools } from "./read-tools";
+import { Snapshot, restrictSnapshot } from "./scope";
 
 const MODEL = process.env.AI_GATEWAY_MODEL ?? "anthropic/claude-sonnet-5.6";
-const MAX_SIZE = 400_000; // characters in a request
+const MAX_SIZE = 48_000; // characters in a request
 const PER_MINUTE = 15; // requests from one address
 
-const Body = z.object({ messages: z.array(z.object({ role: z.enum(["user", "assistant"]) }).loose()).min(1).max(80), context: z.string() });
+const Body = z.object({
+    messages:z.array(z.object({ role:z.literal("user"), parts:z.array(z.object({type:z.literal("text"),text:z.string().max(6000)}).strict()).min(1).max(8) })).length(1),
+    context:Snapshot,
+}).strict();
 
 const refuse = (status: number, message: string) => new Response(message, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
@@ -41,25 +46,31 @@ export async function chat(req: Request, model: LanguageModel = MODEL): Promise<
     if (!isOurPage(req)) return refuse(403, "This only works from UML Pro.");
     if (isTooFast(req.headers.get("x-real-ip") ?? "")) return refuse(429, "That's a lot of questions. Try again in a minute.");
 
-    const text = await req.text();
-    if (text.length > MAX_SIZE) return refuse(413, "This diagram or chat is too large for the assistant. Start a new chat, or use a smaller diagram.");
+    const reader = req.body?.getReader();
+    if (!reader) return refuse(400,"Message body required.");
+    const decoder = new TextDecoder();
+    let text = "", bytes = 0;
+    while (true) {
+        const {value,done}=await reader.read();
+        if(done) break;
+        bytes+=value.byteLength;
+        if(bytes>MAX_SIZE){ await reader.cancel(); return refuse(413,"This diagram or chat is too large. Narrow the sharing scope or start a new chat."); }
+        text+=decoder.decode(value,{stream:true});
+    }
+    text+=decoder.decode();
     let json: unknown;
     try { json = JSON.parse(text); } catch { /* refused below */ }
     const body = Body.safeParse(json);
-    const checked = body.success && await safeValidateUIMessages<ChatMessage>({ messages: body.data.messages, tools });
-    if (!body.success || !checked || !checked.success) return refuse(400, "The assistant couldn't read that. Start a new chat.");
-
+    if (!body.success || body.data.messages.at(-1)?.role!=="user") return refuse(400,"The assistant couldn't read that. Start a new chat.");
+    const question=body.data.messages.at(-1)!.parts.map(p=>p.text).join("\n");
+    const snapshot=restrictSnapshot(body.data.context,question);
+    const tools=makeReadTools(snapshot);
     const result = streamText({
-        model, instructions, tools,
-        messages: [
-            { role: "user", content: body.data.context },
-            // a proposal that was never answered is left out
-            ...await convertToModelMessages(checked.data, { tools, ignoreIncompleteToolCalls: true }),
-        ],
-        reasoning: "low",
-        maxOutputTokens: 12_000,
-        timeout: 110_000,
-        abortSignal: req.signal,
+        model, instructions:instructions+"\n\n"+readInstructions+"\nCurrent scope: "+snapshot.scope+". Only use the read-only functions for diagram data.", tools,
+        // Browser-supplied historical tool results are never accepted.
+        messages:body.data.messages.map(m=>({role:m.role,content:m.parts.map(p=>p.text).join("\n")})),
+        stopWhen:stepCountIs(4), maxRetries:0, maxOutputTokens:2048,
+        timeout:110_000, abortSignal:req.signal,
     });
     return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream, tools, onError: explain, redactToolErrors: false }) });
 }

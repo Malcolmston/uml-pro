@@ -59,9 +59,11 @@ test("later changes can use earlier ones, and a bad one stops nothing", () => {
     expect(saved.diagram.links.length).toBe(4);
 });
 
-test("the assistant gets the diagram, and the code of mentioned classes", () => {
+test("the assistant gets only mentioned classes with safe defaults", () => {
     expect(mentionsIn("compare @Order, (@Item) and @Orders", ["Order", "Item", "Status"])).toEqual(["Order", "Item"]);
     const context = contextOf(start, "what does @Order do");
-    expect(context).toContain("public class Order implements Payable");
-    expect(context).not.toContain("public record Item");
+    expect(context.diagram.nodes.map(n=>n.id)).toEqual(["Order"]);
+    expect(context.diagram.links).toEqual([]);
+    expect(context.diagram.notes).toEqual([]);
+    expect(context.includeSource).toBe(false);
 });

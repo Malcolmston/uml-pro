@@ -1,8 +1,6 @@
-import { tool, type InferUITools, type UIMessage } from "ai";
 import { z } from "zod";
-import description from "./prompts/propose.md" with { type: "text" };
 
-// what the assistant may ask to change; only the server loads this file, the browser just uses its types
+// Legacy internal diagram operation types. Not exposed to the assistant.
 
 const mods = z.array(z.string()).optional().describe('such as "static", "final" or "abstract"');
 const param = z.object({ name: z.string(), type: z.string(), mods });
@@ -34,12 +32,3 @@ const change = z.discriminatedUnion("action", [
 ]);
 export type Change = z.infer<typeof change>;
 
-// there is no "execute": the browser runs it, after the person has allowed it
-export const tools = {
-    propose_changes: tool({
-        description,
-        inputSchema: z.object({ changes: z.array(change).min(1).max(40) }),
-        outputSchema: z.object({ applied: z.array(z.string()), turnedDown: z.array(z.string()), failed: z.array(z.string()) }),
-    }),
-};
-export type ChatMessage = UIMessage<{ label?: string }, never, InferUITools<typeof tools>>;

@@ -127,7 +127,7 @@ export function App() {
                 )}
                 <footer className="editor-status"><span>{diagram.nodes.length} {diagram.nodes.length === 1 ? "class" : "classes"} · {diagram.links.length} {diagram.links.length === 1 ? "connection" : "connections"}</span><span>{isDemo ? "Demo" : "Local project"}</span></footer>
             </main>
-            {!isDemo && <AssistantPanel saved={{ diagram, offsets }} isOpen={isAsking} onChange={replace} onClose={() => setIsAsking(false)} />}
+            {!isDemo && <AssistantPanel saved={{ diagram, offsets }} isOpen={isAsking} onClose={() => setIsAsking(false)} />}
             </div>
 
             {open?.view === "edit" && (
