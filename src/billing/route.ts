@@ -15,7 +15,7 @@ export async function billing(req:Request){
             return reply({plan,allowance,remaining:Math.max(0,allowance-spent-reserved),reserved,renews,checkout:checkoutEnabled,models:await modelsFor(plan)});
         }
         if(req.method!=="POST")return reply({error:"Method not allowed"},405);
-        if(req.headers.get("origin")!==process.env.APP_ORIGIN)return reply({error:"Invalid origin"},403);
+        if(req.headers.get("origin")!==process.env.APP_ORIGIN?.trim())return reply({error:"Invalid origin"},403);
         const raw=await req.text();
         if(raw.length>1000)return reply({error:"Invalid request"},400);
         const {action,plan}=JSON.parse(raw);

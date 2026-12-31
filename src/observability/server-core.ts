@@ -3,7 +3,7 @@ import { privateDataCollection, safeEnvironment, safeRelease, safeRoute, sampleR
 type SDK = Pick<typeof NodeSDK, "init" | "startSpan" | "captureException" | "flush" | "setHttpStatus" | "withIsolationScope" | "onUncaughtExceptionIntegration" | "onUnhandledRejectionIntegration">;
 type Handler = (req: Request) => Response | Promise<Response>;
 export function createMonitoring(Sentry: SDK, flushOnRequest: boolean) {
-    const dsn = process.env.SENTRY_DSN;
+    const dsn = process.env.SENTRY_DSN?.trim();
     let active = false;
     try {
         if (dsn) {

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { memoryAdapter } from "better-auth/adapters/memory";
-import { makeAuth } from "./auth";
+import { makeAuth, googleCredentials } from "./auth";
 import { sessionCheck } from "./session";
 import { protectedPage } from "./access";
 
@@ -86,4 +86,10 @@ test("Google OAuth starts with the app callback and basic identity scopes", asyn
     expect(url.searchParams.get("scope")).toContain("openid");
     expect(url.searchParams.get("scope")).not.toContain("drive");
     expect(body.url).not.toContain("test-only-secret");
+});
+
+
+test("Google credentials tolerate accidental CLI line endings", () => {
+    expect(googleCredentials("client.apps.googleusercontent.com\n", "secret\r\n")).toEqual({clientId:"client.apps.googleusercontent.com",clientSecret:"secret"});
+    expect(googleCredentials(" ", "secret")).toBeUndefined();
 });

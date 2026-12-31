@@ -5,7 +5,7 @@ const secret=process.env.STRIPE_SECRET_KEY;
 const hookSecret=process.env.STRIPE_WEBHOOK_SECRET;
 // Live checkout deliberately disabled until payment/refund lifecycle is validated.
 const stripe=secret?.startsWith("sk_test_")?new Stripe(secret):null;
-const origin=process.env.APP_ORIGIN;
+const origin=process.env.APP_ORIGIN?.trim();
 const priceFor=(p:Plan)=>process.env["STRIPE_PRICE_"+p];
 export const checkoutEnabled=!!(stripe&&hookSecret&&origin&&URL.canParse(origin)&&PLANS.filter(Boolean).every(p=>priceFor(p)));
 const stringId=(id:string|{id:string}|null|undefined)=>typeof id==="string"?id:id?.id;

@@ -6,7 +6,11 @@ import { AccountChange, NewAccount } from "./details";
 
 const { VERCEL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 
-export const google = GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET ? { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } : undefined;
+export function googleCredentials(rawId?: string, rawSecret?: string) {
+    const clientId = rawId?.trim(), clientSecret = rawSecret?.trim();
+    return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+export const google = googleCredentials(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET);
 
 const hosts = VERCEL
     ? ["www.umlpro.app", "umlpro.app", "dev.umlpro.app", "uml-pro.vercel.app", "uml-*-malcolms-projects-18e573c3.vercel.app"]
