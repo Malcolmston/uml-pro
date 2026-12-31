@@ -12,12 +12,12 @@ await Bun.write(`${out}/config.json`, JSON.stringify({
   version: 3,
   routes: [
     ...protectedPages.map((page) => ({ src: `^/${page}(?:\\.html|/)$`, dest: `/${page}` })),
-    { handle: "filesystem" }, { src: "^/api/auth/.*$", dest: "/api/auth" },
+    { handle: "filesystem" }, { src: "^/api/billing/webhook$", dest: "/api/billing" }, { src: "^/api/auth/.*$", dest: "/api/auth" },
   ],
   overrides: Object.fromEntries(["signin", "signup"].map((page) => [`${page}.html`, { path: page }])),
 }));
 
-const functions: Record<string, string> = { "api/chat": "src/assistant/vercel.ts", "api/auth": "src/accounts/vercel.ts" };
+const functions: Record<string, string> = { "api/chat": "src/assistant/vercel.ts", "api/billing": "src/billing/route.ts", "api/auth": "src/accounts/vercel.ts" };
 for (const page of protectedPages) {
   const entry = `${out}/${page}-entry.ts`;
   const html = await Bun.file(`dist/${page}.html`).text();

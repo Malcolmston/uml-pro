@@ -1,0 +1,27 @@
+import {z} from "zod";
+import type {ModelOption,Plan} from "./plans";
+const price=z.coerce.number().finite().nonnegative();
+const row=z.object({id:z.string(),name:z.string().optional(),type:z.literal("language"),tags:z.array(z.string()),pricing:z.object({input:price,output:price,cache_creation_input:price.optional()}),max_tokens:z.number().optional()});
+let cache:{expires:number;models:ModelOption[]}|undefined;
+export function parseModels(data:unknown):ModelOption[]{
+    if(!Array.isArray(data)) throw new Error("Invalid model catalog");
+    return data.flatMap(item=>{
+        const r=row.safeParse(item);
+        if(!r.success||!r.data.tags.includes("tool-use")||(r.data.max_tokens??2048)<2048||r.data.pricing.output<=0||r.data.pricing.input<=0)return [];
+        const {id,name,pricing}=r.data;
+        return [{id,name:name??id,input:pricing.input,output:pricing.output,cacheWrite:Math.max(pricing.input,pricing.cache_creation_input??pricing.input)}];
+    }).sort((a,b)=>a.id.localeCompare(b.id));
+}
+export async function modelsFor(plan:Plan){
+    if(!cache||cache.expires<Date.now()){
+        const response=await fetch("https://ai-gateway.vercel.sh/v1/models",{signal:AbortSignal.timeout(5000)});
+        if(!response.ok)throw new Error("Model catalog unavailable");
+        const {data}=await response.json() as {data:unknown};
+        cache={expires:Date.now()+300_000,models:parseModels(data)};
+    }
+    return cache.models.filter(m=>plan!==0||(m.input<=0.0000005&&m.output<=0.000002));
+}
+// Conservative reservation: four bounded model steps, maximum tool result and response bytes,
+// plus protocol overhead. Actual gateway cost is reconciled after completion.
+export const estimateHold = (m:ModelOption,requestBytes:number) =>
+    Math.max(1,Math.ceil(4*((requestBytes+16_000+4*2048*4+16_000)*m.cacheWrite+2048*m.output)*1_000_000));

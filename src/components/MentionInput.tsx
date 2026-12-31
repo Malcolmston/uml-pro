@@ -6,10 +6,10 @@ import { Textarea } from "./ui/textarea";
 
 const SHOWN = 7;
 
-type Props = { classes: string[]; isBusy: boolean; onSend: (text: string) => void; onStop: () => void };
+type Props = { classes: string[]; isBusy: boolean; disabled?: boolean; onSend: (text: string) => void; onStop: () => void };
 
 // the box to write in; typing @ lists the classes
-export function MentionInput({ classes, isBusy, onSend, onStop }: Props) {
+export function MentionInput({ classes, isBusy, disabled, onSend, onStop }: Props) {
     const [text, setText] = useState("");
     const [caret, setCaret] = useState(0);
     const [active, setActive] = useState(0);
@@ -39,7 +39,7 @@ export function MentionInput({ classes, isBusy, onSend, onStop }: Props) {
         ref.current!.focus();
     };
     const send = () => {
-        if (!text.trim() || isBusy) return;
+        if (!text.trim() || isBusy || disabled) return;
         onSend(text.trim());
         setText("");
         setCaret(0);
@@ -72,7 +72,7 @@ export function MentionInput({ classes, isBusy, onSend, onStop }: Props) {
                 onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKeyDown} />
             {isBusy
                 ? <Button type="button" size="icon" variant="outline" aria-label="Stop" title="Stop" onClick={onStop}><FontAwesomeIcon icon={faStop} /></Button>
-                : <Button type="submit" size="icon" aria-label="Send" title="Send" disabled={!text.trim()} className="bg-violet-600 hover:bg-violet-700"><FontAwesomeIcon icon={faPaperPlaneTop} /></Button>}
+                : <Button type="submit" size="icon" aria-label="Send" title="Send" disabled={disabled||!text.trim()} className="bg-violet-600 hover:bg-violet-700"><FontAwesomeIcon icon={faPaperPlaneTop} /></Button>}
         </form>
     );
 }

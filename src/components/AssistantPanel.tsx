@@ -7,6 +7,7 @@ import { QUICK_ACTIONS } from "@/assistant/actions";
 import { contextOf } from "@/assistant/context";
 import type { ChatMessage } from "@/assistant/read-tools";
 import type { Scope } from "@/assistant/scope";
+import {usd,type BillingStatus} from "@/billing/plans";
 import type { Saved } from "@/lib/saved";
 import { ChatText } from "./ChatText";
 import { MentionInput } from "./MentionInput";
@@ -19,6 +20,14 @@ type Props = { saved: Saved; isOpen: boolean; onClose: () => void };
 export function AssistantPanel({ saved, isOpen, onClose }: Props) {
     // the diagram as it is when a question is sent, not when the chat was opened
     const latest = useRef(saved);
+    const [billing,setBilling]=useState<BillingStatus>();
+    const [model,setModel]=useState("");
+    const modelRef=useRef("");
+    modelRef.current=model;
+    const refresh=()=>fetch("/api/billing",{cache:"no-store"}).then(async r=>{if(!r.ok)throw new Error();return r.json() as Promise<BillingStatus>}).then(b=>{
+        setBilling(b);setModel(m=>b.models.some(x=>x.id===m)?m:b.models[0]?.id??"");
+    }).catch(()=>setBilling(undefined));
+    useEffect(()=>{if(isOpen)void refresh();},[isOpen]);
     const [scope,setScope]=useState<Scope>("mentioned");
     const [notes,setNotes]=useState(false);
     const [source,setSource]=useState(false);
@@ -31,12 +40,13 @@ export function AssistantPanel({ saved, isOpen, onClose }: Props) {
             const question = textOf(messages.findLast((m) => m.role === "user"));
             const {scope,notes,source}=permissions.current;
             const history=[{role:"user",parts:[{type:"text",text:question}]}];
-            return { body: { messages:history, context:contextOf(latest.current,question,scope,notes,source) } };
+            return { body: { messages:history,model:modelRef.current||undefined, context:contextOf(latest.current,question,scope,notes,source) } };
         },
     }));
     const { messages, sendMessage, setMessages, regenerate, status, stop, error } = useChat<ChatMessage>({
-        transport,
+        transport,onFinish:()=>{void refresh();},
     });
+    const canSend=!!billing&&billing.remaining>0&&!!model;
     const isBusy = status === "submitted" || status === "streaming";
     const classes = saved.diagram.nodes.map((n) => n.id);
     const isEmpty = !classes.length;
@@ -56,6 +66,12 @@ export function AssistantPanel({ saved, isOpen, onClose }: Props) {
             </header>
 
             <div className="grid gap-2 border-b px-3 py-3 text-xs">
+                <label className="grid gap-1 font-medium">AI model
+                    <select className="rounded-md border bg-background p-2" value={model} disabled={isBusy||!billing} onChange={e=>setModel(e.target.value)}>
+                        <option value="" disabled>Select model</option>{billing?.models.map(m=><option key={m.id} value={m.id}>{m.id}</option>)}
+                    </select>
+                </label>
+                <p className="text-muted-foreground">{billing?usd(billing.remaining)+" AI credits remaining":"Sign in or retry to load AI credits."} · <a href="/dashboard#billing" className="underline">Plans</a></p>
                 <label className="grid gap-1 font-medium">Diagram access
                     <select className="rounded-md border bg-background p-2" disabled={isBusy} value={scope} onChange={e=>{setScope(e.target.value as Scope);setMessages([]);}}>
                         <option value="none">No diagram data</option><option value="mentioned">Only @mentioned classes</option><option value="diagram">Current diagram</option>
@@ -86,7 +102,7 @@ export function AssistantPanel({ saved, isOpen, onClose }: Props) {
                 {error && (
                     <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
                         {error.message || "The assistant couldn't answer."}
-                        <Button size="sm" variant="outline" onClick={() => void regenerate()}>Try again</Button>
+                        <Button size="sm" variant="outline" disabled={!canSend} onClick={() => void regenerate()}>Try again</Button>
                     </div>
                 )}
                 <div ref={end} />
@@ -94,13 +110,13 @@ export function AssistantPanel({ saved, isOpen, onClose }: Props) {
 
             <div role="group" aria-label="Quick actions" className="flex flex-wrap gap-1.5 border-t p-3 pb-0">
                 {QUICK_ACTIONS.map((a) => (
-                    <button key={a.label} type="button" disabled={isBusy || isEmpty || scope!=="diagram"} onClick={() => void sendMessage({ text: a.prompt, metadata: { label: a.label } })}
+                    <button key={a.label} type="button" disabled={!canSend || isBusy || isEmpty || scope!=="diagram"} onClick={() => void sendMessage({ text: a.prompt, metadata: { label: a.label } })}
                         className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40">
                         <FontAwesomeIcon icon={a.icon} style={{ color: a.color }} /> {a.label}
                     </button>
                 ))}
             </div>
-            <MentionInput classes={classes} isBusy={isBusy} onSend={(text) => void sendMessage({ text })} onStop={() => void stop()} />
+            <MentionInput classes={classes} isBusy={isBusy} disabled={!canSend} onSend={(text) => void sendMessage({ text })} onStop={() => void stop()} />
         </aside>
     );
 }

@@ -4,6 +4,7 @@ import { DiagramPicture } from "@/components/DiagramPicture";
 import { demo } from "@/lib/demo";
 import { CODE_ICON, KIND_TOOLS, RELATION_TOOLS } from "@/lib/tools";
 import { CodeSample } from "./CodeSample";
+import { PricingCards } from "./BillingPanel";
 import { Header } from "./Header";
 import { LinkButton } from "./LinkButton";
 import { Page } from "./Page";
@@ -20,7 +21,7 @@ const features = [
 export function Home() {
     return (
         <Page>
-            <Header tabs={[["Features", "#features"], ["Code generation", "#code"], ["Workspace", "/dashboard"]]} />
+            <Header tabs={[["Features", "#features"], ["Code generation", "#code"], ["Pricing", "#pricing"], ["Workspace", "/dashboard"]]} />
             <main>
                 <section className="landing-hero">
                     <div className="hero-copy">
@@ -47,6 +48,7 @@ export function Home() {
                     <div className="code-copy"><h2>From diagram to source.</h2><p>Switch between languages to see the same class in code. Use the editor to generate implementation scaffolding from your own models.</p><LinkButton href="/editor?demo" outline>Try code generation</LinkButton></div>
                     <div className="code-preview"><CodeSample /></div>
                 </section>
+                <section id="pricing" className="site-section"><div className="section-heading"><div><h2>AI plans</h2><p>Choose monthly AI usage credits. No automatic overages.</p></div></div><PricingCards /></section>
                 <section className="site-section"><div className="landing-cta"><div><h2>Start with a blank canvas.</h2><p>Sign in to create your own workspace or try the public demo.</p></div><LinkButton href="/signup">Create account →</LinkButton></div></section>
             </main>
         </Page>

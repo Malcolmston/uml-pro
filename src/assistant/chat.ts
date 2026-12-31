@@ -1,4 +1,5 @@
 import { createUIMessageStreamResponse, streamText, stepCountIs, toUIMessageStream, type LanguageModel } from "ai";
+import { reserve, settle } from "../billing/store";
 import { z } from "zod";
 import instructions from "./prompts/instructions.md" with { type: "text" };
 import readInstructions from "./prompts/read-tools.md" with { type:"text" };
@@ -12,6 +13,7 @@ const PER_MINUTE = 15; // requests from one address
 const Body = z.object({
     messages:z.array(z.object({ role:z.literal("user"), parts:z.array(z.object({type:z.literal("text"),text:z.string().max(6000)}).strict()).min(1).max(8) })).length(1),
     context:Snapshot,
+    model:z.string().max(200).optional(),
 }).strict();
 
 const refuse = (status: number, message: string) => new Response(message, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -42,7 +44,7 @@ function explain(error: unknown): string {
     }
 }
 
-export async function chat(req: Request, model: LanguageModel = MODEL): Promise<Response> {
+export async function chat(req: Request, model: LanguageModel = MODEL, accountId?:string): Promise<Response> {
     if (!isOurPage(req)) return refuse(403, "This only works from UML Pro.");
     if (isTooFast(req.headers.get("x-real-ip") ?? "")) return refuse(429, "That's a lot of questions. Try again in a minute.");
 
@@ -65,12 +67,34 @@ export async function chat(req: Request, model: LanguageModel = MODEL): Promise<
     const question=body.data.messages.at(-1)!.parts.map(p=>p.text).join("\n");
     const snapshot=restrictSnapshot(body.data.context,question);
     const tools=makeReadTools(snapshot);
+    let usageId:string|undefined;
+    let totalCost=0, unknownCost=false, finishedSteps=0;
+    if(accountId){
+        try{
+            const booking=await reserve(accountId,body.data.model,bytes);
+            if("error" in booking)return refuse(booking.status ?? 503,booking.error ?? "AI credits unavailable");
+            usageId=booking.usageId;
+            model=booking.model.id;
+        }catch{return refuse(503,"AI credits are temporarily unavailable.");}
+    }
     const result = streamText({
         model, instructions:instructions+"\n\n"+readInstructions+"\nCurrent scope: "+snapshot.scope+". Only use the read-only functions for diagram data.", tools,
         // Browser-supplied historical tool results are never accepted.
         messages:body.data.messages.map(m=>({role:m.role,content:m.parts.map(p=>p.text).join("\n")})),
         stopWhen:stepCountIs(4), maxRetries:0, maxOutputTokens:2048,
         timeout:110_000, abortSignal:req.signal,
+        onStepFinish: (step) => {
+            if(!usageId)return;
+            finishedSteps++;
+            const raw=step.providerMetadata?.gateway?.cost;
+            const cost=typeof raw==="string"||typeof raw==="number"?Number(raw):NaN;
+            if(!Number.isFinite(cost)||cost<0)unknownCost=true;
+            else totalCost+=Math.ceil(cost*1_000_000);
+        },
+        onFinish: async () => {
+            // On interrupted streams or missing provider metering preserve the hold for reconciliation.
+            if(usageId&&finishedSteps>0&&!unknownCost){try{await settle(usageId,totalCost);}catch{console.error("Credit settlement failed");}}
+        },
     });
     return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream, tools, onError: explain, redactToolErrors: false }) });
 }

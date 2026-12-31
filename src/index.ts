@@ -1,7 +1,8 @@
 import { serve } from "bun";
 import { accounts, verifiedSession } from "./accounts/server";
-import { authenticatedChat, protectedPage } from "./accounts/access";
-import { chat } from "./assistant/chat";
+import { protectedPage } from "./accounts/access";
+import { accountChat } from "./assistant/vercel";
+import { billing } from "./billing/route";
 import home from "./index.html";
 import signin from "./signin.html";
 import signup from "./signup.html";
@@ -28,7 +29,9 @@ const server = serve({
     "/signin": signin,
     "/signup": signup,
     "/api/auth/*": accounts,
-    "/api/chat": { POST: (req) => authenticatedChat(req, verifiedSession, chat) },
+    "/api/chat": { POST: accountChat },
+    "/api/billing": billing,
+    "/api/billing/webhook": billing,
   },
 
   development: process.env.NODE_ENV !== "production" && {
