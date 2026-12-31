@@ -84,3 +84,7 @@ Monitoring is disabled if its DSN is absent. Session replay, feedback, console l
 
 ### Verify before production
 Configure DSNs on Preview, build and launch the intended branch, open a non-sensitive test page and check Sentry Performance/Explore for the normalized page and API route. In a temporary local-only test, a deliberate generic exception captured via the SDK can be used to verify that Issues receives an event. Restore the sample rate after testing and don't ship a deliberate error endpoint. Source maps can be verified in Sentry's Debug IDs/artifact bundles. Production deployment and alert policies (notification recipients and thresholds) are separate decisions.
+
+### Stable development hostname
+
+Bind `dev.umlpro.app` to the Vercel Preview environment for the `development` Git branch. Set `APP_ORIGIN=https://dev.umlpro.app` for that branch only and authorize `https://dev.umlpro.app/api/auth/callback/google` in the separate development OAuth client. Use a separate development database and auth secret; do not share production credentials or deploy to the production branch.

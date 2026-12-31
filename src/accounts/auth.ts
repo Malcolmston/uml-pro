@@ -9,7 +9,7 @@ const { VERCEL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 export const google = GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET ? { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } : undefined;
 
 const hosts = VERCEL
-    ? ["www.umlpro.app", "umlpro.app", "uml-pro.vercel.app", "uml-*-malcolms-projects-18e573c3.vercel.app"]
+    ? ["www.umlpro.app", "umlpro.app", "dev.umlpro.app", "uml-pro.vercel.app", "uml-*-malcolms-projects-18e573c3.vercel.app"]
     : ["localhost:*"];
 
 function check<T>(schema: z.ZodType<T>, body: unknown): T {
