@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { makeAuth } from "./auth";
+import { sessionCheck } from "./session";
+import { protectedPage } from "./access";
 
 const person = { name: "Ada", username: "Ada_L", age: 36, password: "correct horse" };
 
@@ -13,7 +15,7 @@ function start() {
         }));
         return { status: res.status, message: (await res.json().catch(() => null))?.message, cookie: res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") };
     };
-    return { db, post };
+    return { db, post, auth };
 }
 
 test("an account is made, and signs in by username in any case", async () => {
@@ -51,4 +53,18 @@ test("changes are checked, need a session, and must come from the site", async (
     expect((await post("/update-user", { age: 40 }, cookie)).status).toBe(200);
     expect((await post("/update-user", { username: "Ada_2" }, cookie)).status).toBe(200);
     expect(db.user[0]).toMatchObject({ age: 40, username: "ada_2", displayUsername: "Ada_2" });
+});
+
+test("a real signed session can open the workspace; logout invalidates access", async () => {
+    const { post, auth } = start();
+    const verify = sessionCheck(auth);
+    const page = (cookie = "") => protectedPage(new Request("http://localhost:3000/dashboard", {
+        headers: { host: "localhost:3000", cookie },
+    }), "dashboard", "workspace", verify);
+    expect((await page()).status).toBe(302);
+    const { cookie, status } = await post("/sign-up/email", person);
+    expect(status).toBe(200);
+    expect((await page(cookie)).status).toBe(200);
+    expect((await post("/sign-out", {}, cookie)).status).toBe(200);
+    expect((await page(cookie)).status).toBe(302);
 });
