@@ -16,8 +16,8 @@ export function AccountTab() {
     return (
         <>
             {session.user.username
-                ? <span className="px-3 py-2 normal-case tracking-normal text-slate-600">{session.user.displayUsername ?? session.user.username}</span>
-                : <a href="/signup" className={style}>Finish account</a>}
+                ? <a href="/account" aria-current={location.pathname==="/account"?"page":undefined} className="px-3 py-2 normal-case tracking-normal text-slate-600 font-semibold hover:underline">Account · {session.user.displayUsername ?? session.user.username}</a>
+                : <a href="/account" className={style}>Account settings</a>}
             <button type="button" onClick={signOut} className={`${style} uppercase tracking-[0.15em]`}>Sign out</button>
         </>
     );

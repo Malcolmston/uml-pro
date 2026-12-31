@@ -2,7 +2,7 @@ type SessionCheck = (headers: Headers) => Promise<unknown>;
 export const guestDemo = (url: URL) => url.searchParams.has("demo") && !url.searchParams.has("project");
 const privateHeaders = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
 
-export async function protectedPage(req: Request, page: "dashboard" | "editor", html: string, session: SessionCheck): Promise<Response> {
+export async function protectedPage(req: Request, page: "dashboard" | "editor" | "account", html: string, session: SessionCheck): Promise<Response> {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
     const url = new URL(req.url);
     if (!(page === "editor" && guestDemo(url))) {

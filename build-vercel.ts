@@ -4,7 +4,7 @@ import { sentryArtifacts } from "./sentry-artifacts";
 
 const out = ".vercel/output";
 await rm(out, { recursive: true, force: true });
-const protectedPages = ["dashboard", "editor"] as const;
+const protectedPages = ["dashboard", "editor", "account"] as const;
 await cp("dist", `${out}/static`, {
   recursive: true,
   filter: (file) => !file.endsWith(".map") && !protectedPages.some((page) => path.basename(file) === page + ".html"),
@@ -18,7 +18,7 @@ await Bun.write(`${out}/config.json`, JSON.stringify({
   overrides: Object.fromEntries(["signin", "signup"].map((page) => [`${page}.html`, { path: page }])),
 }));
 
-const functions: Record<string, string> = { "api/chat": "src/assistant/vercel.ts", "api/billing": "src/billing/route.ts", "api/auth": "src/accounts/vercel.ts" };
+const functions: Record<string, string> = { "api/chat": "src/assistant/vercel.ts", "api/billing": "src/billing/route.ts", "api/auth": "src/accounts/vercel.ts", "api/account/usage": "src/accounts/usage.ts" };
 for (const page of protectedPages) {
   const entry = `${out}/${page}-entry.ts`;
   const html = await Bun.file(`dist/${page}.html`).text();

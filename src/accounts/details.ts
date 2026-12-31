@@ -7,4 +7,4 @@ const username = z.string().min(3, "Use at least 3 characters for the username."
     .regex(/^\w+$/, "Use only letters, numbers and underscores for the username.");
 
 export const NewAccount = z.object({ name, age, username, password: z.string() });
-export const AccountChange = z.object({ name, age, username }).partial();
+export const AccountChange = z.object({ name, age, username, retentionDays:z.union([z.literal(0),z.literal(30),z.literal(90),z.literal(365)]) }).partial();

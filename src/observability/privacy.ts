@@ -7,7 +7,7 @@ export const privateDataCollection = {
     databaseQueryData: false, queues: false, hostName: false, stackFrameVariables: false, frameContextLines: 0,
 } satisfies ExhaustiveDataCollection;
 
-const routes = new Set(["/", "/editor", "/dashboard", "/signin", "/signup", "/api/chat", "/api/billing", "/api/billing/webhook", "/api/auth"]);
+const routes = new Set(["/", "/editor", "/dashboard", "/account", "/api/account/usage", "/signin", "/signup", "/api/chat", "/api/billing", "/api/billing/webhook", "/api/auth"]);
 export function safeRoute(value: string): string {
     let path: string;
     try { path = new URL(value, "https://umlpro.app").pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"; }
@@ -33,7 +33,7 @@ function safeFramePath(value?: string): string | undefined {
     const path = clean.match(/(?:^|\/)(src\/[a-zA-Z0-9_./-]+\.[cm]?[jt]sx?)$/)?.[1];
     if (path) return "app:///" + path;
     const bundle = clean.match(/(?:^|\/)([A-Za-z0-9_-]+\.(?:mjs|js|cjs))$/)?.[1];
-    if (bundle && /^(?:index|chunk|home|frontend|dashboard|signin|signup|editor)(?:[.-][a-zA-Z0-9_-]+)?\.(?:mjs|js|cjs)$/.test(bundle)) {
+    if (bundle && /^(?:index|chunk|home|frontend|dashboard|account|signin|signup|editor)(?:[.-][a-zA-Z0-9_-]+)?\.(?:mjs|js|cjs)$/.test(bundle)) {
         return "app:///" + bundle;
     }
     return undefined;

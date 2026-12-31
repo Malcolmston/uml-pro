@@ -5,7 +5,7 @@ const request = (path: string, method = "GET") => new Request("https://www.umlpr
 const signedOut = async () => null;
 const signedIn = async () => ({ user: { id: "user" } });
 test("dashboard and project editor require a session, demo remains public", async () => {
-    for (const [page, url] of [["dashboard", "/dashboard?new"], ["editor", "/editor?project=abc"], ["editor", "/editor?demo&project=abc"]] as const) {
+    for (const [page, url] of [["account", "/account"], ["dashboard", "/dashboard?new"], ["editor", "/editor?project=abc"], ["editor", "/editor?demo&project=abc"]] as const) {
         const denied = await protectedPage(request(url), page, "private", signedOut);
         expect(denied.status).toBe(302);
         expect(denied.headers.get("location")).toBe("/signin?next=" + encodeURIComponent(url));

@@ -7,7 +7,7 @@ export function PricingCards({billing,onChoose,pending=false}:{billing?:BillingS
             <div className="text-3xl font-semibold">${plan}<span className="text-sm font-normal text-slate-500"> / month</span></div>
             <p className="text-sm">{usd(allowance(plan))} in monthly AI credits</p>
             <p className="text-sm text-slate-500">{plan===0?"Economy models":"All supported chat models"} · Read-only assistant</p>
-            {onChoose?<button className="site-button site-button-outline" disabled={pending||!plan||!billing?.checkout||billing.plan===plan} onClick={()=>onChoose(plan)}>{billing?.plan===plan?"Current plan":!plan?"Free tier":!billing?.checkout?"Checkout unavailable":"Choose plan"}</button>:<a className="site-button site-button-outline" href="/dashboard#billing">View plans</a>}
+            {onChoose?<button className="site-button site-button-outline" disabled={pending||!plan||!billing?.checkout||billing.plan===plan} onClick={()=>onChoose(plan)}>{billing?.plan===plan?"Current plan":!plan?"Free tier":!billing?.checkout?"Checkout unavailable":"Choose plan"}</button>:<a className="site-button site-button-outline" href="/account#billing">View plans</a>}
         </article>)}
     </div>;
 }
@@ -27,7 +27,7 @@ export function BillingPanel(){
             location.assign(url.href);
         }catch(e){setError(e instanceof Error?e.message:"Checkout unavailable");setPending(false);}
     }
-    return <section id="billing" className="mt-10 grid gap-4">
+    return <section id="billing" className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-semibold">AI plans and credits</h2><p className="text-sm text-slate-500">Monthly credits reset at renewal. No automatic overage charges.</p></div>{billing?.checkout&&<button className="site-button site-button-outline" disabled={pending} onClick={()=>void open("portal")}>Manage subscription</button>}</div>
         {billing&&<div className="rounded-xl border bg-white p-5 grid gap-2"><strong>{usd(billing.remaining)} available of {usd(billing.allowance)}</strong><progress className="w-full" value={billing.remaining} max={billing.allowance}/><p className="text-sm text-slate-500">{usd(billing.reserved)} reserved · Renews {new Date(billing.renews).toLocaleDateString()}</p>{billing.checkout&&<p className="text-sm">Stripe test checkout — no real charges.</p>}</div>}
         {error&&<p role="alert" className="text-red-700">{error}</p>}

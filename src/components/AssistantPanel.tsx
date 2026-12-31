@@ -71,7 +71,7 @@ export function AssistantPanel({ saved, isOpen, onClose }: Props) {
                         <option value="" disabled>Select model</option>{billing?.models.map(m=><option key={m.id} value={m.id}>{m.id}</option>)}
                     </select>
                 </label>
-                <p className="text-muted-foreground">{billing?usd(billing.remaining)+" AI credits remaining":"Sign in or retry to load AI credits."} · <a href="/dashboard#billing" className="underline">Plans</a></p>
+                <p className="text-muted-foreground">{billing?usd(billing.remaining)+" AI credits remaining":"Sign in or retry to load AI credits."} · <a href="/account#billing" className="underline">Plans</a></p>
                 <label className="grid gap-1 font-medium">Diagram access
                     <select className="rounded-md border bg-background p-2" disabled={isBusy} value={scope} onChange={e=>{setScope(e.target.value as Scope);setMessages([]);}}>
                         <option value="none">No diagram data</option><option value="mentioned">Only @mentioned classes</option><option value="diagram">Current diagram</option>

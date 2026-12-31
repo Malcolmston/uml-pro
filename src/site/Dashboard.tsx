@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { listProjects, newProject, openProject, removeProject, saveProject, type Project } from "@/lib/projects";
 import type { Saved } from "@/lib/saved";
-import { BillingPanel } from "./BillingPanel";
 import { Header } from "./Header";
 import { LinkButton } from "./LinkButton";
 import { Page } from "./Page";
@@ -77,7 +76,7 @@ export function Dashboard() {
                 <aside className="workspace-sidebar" aria-label="Workspace navigation">
                     <p>WORKSPACE</p>
                     <a href="/dashboard" aria-current="page" className="workspace-active"><span aria-hidden="true">▦</span> My projects <span className="workspace-count">{projects.length}</span></a>
-                    <a href="#billing"><span aria-hidden="true">◉</span> AI plans &amp; credits</a>
+                    <a href="/account#billing"><span aria-hidden="true">◉</span> AI plans &amp; credits</a>
                     <a href="/editor?demo"><span aria-hidden="true">◇</span> Example diagram</a>
                     <button className="site-button site-button-outline mt-4 w-full" onClick={() => setDialog({})}><FontAwesomeIcon icon={faPlus} /> New project</button>
                     <div className="workspace-storage"><strong>On this device</strong><p>Your diagrams are saved in this browser for your account. They do not sync between devices yet.</p></div>
@@ -104,7 +103,6 @@ export function Dashboard() {
                     ) : shown.length === 0 ? <div className="workspace-empty"><h2>No matching projects</h2><p>Try another search term.</p><button onClick={() => setSearch("")} className="site-button site-button-outline">Clear search</button></div> : (
                         <><p className="workspace-results">{shown.length} {shown.length === 1 ? "project" : "projects"}</p><ul className="workspace-projects" data-view={view}>{shown.map(p => <ProjectCard key={p.id} project={p} onEdit={() => setDialog({ project: p })} onCopy={() => copy(p)} onDelete={() => remove(p)} />)}</ul></>
                     )}
-                <BillingPanel />
                 </section>
             </main>
             {dialog && <ProjectDialog project={dialog.project} onSave={save} onClose={closeDialog} />}

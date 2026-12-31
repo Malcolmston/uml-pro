@@ -1,3 +1,4 @@
+import {createHmac} from "node:crypto";
 import { expect, test } from "bun:test";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { makeAuth, googleCredentials } from "./auth";
@@ -7,13 +8,14 @@ import { protectedPage } from "./access";
 const person = { name: "Ada", username: "Ada_L", age: 36, password: "correct horse" };
 
 function start() {
-    const db = { user: [] as Record<string, unknown>[], session: [], account: [] as Record<string, unknown>[], verification: [], rateLimit: [] };
+    const db = { user: [] as Record<string, unknown>[], session: [], account: [] as Record<string, unknown>[], verification: [], rateLimit: [], passkey: [], twoFactor: [] };
     const auth = makeAuth(memoryAdapter(db));
     const post = async (path: string, body: unknown, cookie = "", origin = "http://localhost:3000") => {
         const res = await auth.handler(new Request(`http://localhost:3000/api/auth${path}`, {
             method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", host: "localhost:3000", origin, cookie },
         }));
-        return { status: res.status, message: (await res.json().catch(() => null))?.message, cookie: res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") };
+        const data=await res.json().catch(()=>null);
+        return { status: res.status, message:data?.message, data, cookie: res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") };
     };
     return { db, post, auth };
 }
@@ -70,7 +72,7 @@ test("a real signed session can open the workspace; logout invalidates access", 
 });
 
 test("Google OAuth starts with the app callback and basic identity scopes", async () => {
-    const db = { user: [], session: [], account: [], verification: [], rateLimit: [] };
+    const db = { user: [], session: [], account: [], verification: [], rateLimit: [], passkey: [], twoFactor: [] };
     const auth = makeAuth(memoryAdapter(db), { clientId:"example.apps.googleusercontent.com", clientSecret:"test-only-secret" });
     const res = await auth.handler(new Request("http://localhost:3000/api/auth/sign-in/social", {
         method:"POST", headers:{"content-type":"application/json",host:"localhost:3000",origin:"http://localhost:3000"},
@@ -92,4 +94,56 @@ test("Google OAuth starts with the app callback and basic identity scopes", asyn
 test("Google credentials tolerate accidental CLI line endings", () => {
     expect(googleCredentials("client.apps.googleusercontent.com\n", "secret\r\n")).toEqual({clientId:"client.apps.googleusercontent.com",clientSecret:"secret"});
     expect(googleCredentials(" ", "secret")).toBeUndefined();
+});
+
+test("authenticator codes require enrollment and a second factor for password sign-in",async()=>{
+    const {post,auth}=start();
+    const signed=await post("/sign-up/email",person);
+    const enrollment=await post("/two-factor/enable",{password:person.password,method:"totp"},signed.cookie);
+    expect(enrollment.status).toBe(200);
+    const secret=new URL(enrollment.data.totpURI).searchParams.get("secret")!;
+    const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let bits="";
+    for(const ch of secret.toUpperCase().replace(/=+$/,""))bits+=alphabet.indexOf(ch).toString(2).padStart(5,"0");
+    const key=Buffer.from(bits.match(/.{8}/g)!.map(s=>parseInt(s,2)));
+    const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30_000)));
+    const digest=createHmac("sha1",key).update(counter).digest();
+    const offset=digest[digest.length-1]!&15;
+    const code=String((digest.readUInt32BE(offset)&0x7fffffff)%1_000_000).padStart(6,"0");
+    const verification=await post("/two-factor/verify-totp",{code,trustDevice:false},signed.cookie);
+    expect(verification.status).toBe(200);
+    await post("/sign-out",{},verification.cookie||signed.cookie);
+    const challenge=await post("/sign-in/username",{username:person.username,password:person.password});
+    expect(challenge.status).toBe(200);expect(challenge.data.twoFactorRedirect).toBe(true);
+    const verify=sessionCheck(auth);
+    expect(await verify(new Headers({host:"localhost:3000",cookie:challenge.cookie}))).toBeNull();
+    const wrong=await post("/two-factor/verify-backup-code",{code:"wrong-code",trustDevice:false},challenge.cookie);
+    expect(wrong.status).not.toBe(200);
+    const recovery=await post("/two-factor/verify-backup-code",{code:enrollment.data.backupCodes[0],trustDevice:false},challenge.cookie);
+    expect(recovery.status).toBe(200);
+    expect(await verify(new Headers({host:"localhost:3000",cookie:recovery.cookie}))).not.toBeNull();
+});
+test("passkey registration is session-bound and requires verified authenticators",async()=>{
+    const {post,auth}=start();
+    const options=(cookie="")=>auth.handler(new Request("http://localhost:3000/api/auth/passkey/generate-register-options",{headers:{host:"localhost:3000",origin:"http://localhost:3000",cookie}}));
+    expect((await options()).status).toBeGreaterThanOrEqual(400);
+    const signed=await post("/sign-up/email",person);
+    const r=await options(signed.cookie);expect(r.status).toBe(200);
+    const info=await r.json();expect(info.rp.id).toBe("localhost");expect(info.authenticatorSelection.userVerification).toBe("required");
+});
+
+test("Apple OAuth uses only app callback, identity scopes and opaque state",async()=>{
+    const db={user:[],session:[],account:[],verification:[],rateLimit:[],passkey:[],twoFactor:[]};
+    const auth=makeAuth(memoryAdapter(db),undefined,{clientId:"app.umlpro.web.dev",clientSecret:"test-only-secret"});
+    const response=await auth.handler(new Request("http://localhost:3000/api/auth/sign-in/social",{
+        method:"POST",headers:{"content-type":"application/json",host:"localhost:3000",origin:"http://localhost:3000"},
+        body:JSON.stringify({provider:"apple",callbackURL:"/dashboard",disableRedirect:true})
+    }));
+    expect(response.status).toBe(200);
+    const url=new URL((await response.json()).url);
+    expect(url.origin).toBe("https://appleid.apple.com");
+    expect(url.searchParams.get("client_id")).toBe("app.umlpro.web.dev");
+    expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:3000/api/auth/callback/apple");
+    expect(url.searchParams.get("state")).toBeTruthy();
+    expect(url.href).not.toContain("test-only-secret");
 });

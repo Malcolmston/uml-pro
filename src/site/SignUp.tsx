@@ -4,6 +4,7 @@ import { Field } from "@/components/Field";
 import { Input } from "@/components/ui/input";
 import { AccountPage } from "./AccountPage";
 import { GoogleButton } from "./GoogleButton";
+import { AppleButton } from "./AppleButton";
 
 // makes an account, or asks for what Google doesn't tell us after someone's first sign-in with it
 export function SignUp() {
@@ -31,6 +32,7 @@ export function SignUp() {
             busy={busy} error={error} onSubmit={save}
             after={!finishing && <>
                 <GoogleButton onError={setError} />
+                <AppleButton onError={setError} />
                 <p className="mt-6 text-sm text-slate-600">Have an account? <a href="/signin" className="font-semibold text-slate-900 underline underline-offset-4">Sign in</a></p>
             </>}>
             {!finishing && <Field label="Name"><Input name="name" required maxLength={80} autoComplete="name" /></Field>}

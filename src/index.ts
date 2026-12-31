@@ -4,13 +4,14 @@ import { serve } from "bun";
 import { accounts, verifiedSession } from "./accounts/server";
 import { protectedPage } from "./accounts/access";
 import { accountChat } from "./assistant/vercel";
+import { usageRoute } from "./accounts/usage";
 import { billing } from "./billing/route";
 import home from "./index.html";
 import signin from "./signin.html";
 import signup from "./signup.html";
 
 // Protected HTML is built before startup; never register it as a public HTML bundle.
-const protectedRoute = (page: "dashboard" | "editor") => bunMonitoring.wrap(async (req: Request) =>
+const protectedRoute = (page: "dashboard" | "editor" | "account") => bunMonitoring.wrap(async (req: Request) =>
     protectedPage(req, page, await Bun.file(`dist/${page}.html`).text(), verifiedSession));
 const assets = Object.fromEntries(
     [...new Bun.Glob("*").scanSync({ cwd: "dist", onlyFiles: true })]
@@ -26,6 +27,9 @@ const server = serve({
     "/dashboard": protectedRoute("dashboard"),
     "/dashboard.html": protectedRoute("dashboard"),
     "/dashboard/": protectedRoute("dashboard"),
+    "/account": protectedRoute("account"),
+    "/account.html": protectedRoute("account"),
+    "/account/": protectedRoute("account"),
     "/editor": protectedRoute("editor"),
     "/editor.html": protectedRoute("editor"),
     "/editor/": protectedRoute("editor"),
@@ -34,6 +38,7 @@ const server = serve({
     "/api/observability/config": () => Response.json(publicMonitoringConfig(), { headers: { "Cache-Control": "no-store" } }),
     "/api/auth/*": bunMonitoring.wrap(accounts),
     "/api/chat": { POST: bunMonitoring.wrap(accountChat) },
+    "/api/account/usage": bunMonitoring.wrap(usageRoute),
     "/api/billing": bunMonitoring.wrap(billing),
     "/api/billing/webhook": bunMonitoring.wrap(billing),
   },
