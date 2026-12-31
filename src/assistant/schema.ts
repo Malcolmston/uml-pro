@@ -31,4 +31,3 @@ const change = z.discriminatedUnion("action", [
     z.object({ action: z.literal("addHost"), name: z.string(), language, classes: z.array(z.string()).min(1) }),
 ]);
 export type Change = z.infer<typeof change>;
-
