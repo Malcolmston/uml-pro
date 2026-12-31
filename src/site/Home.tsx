@@ -15,7 +15,7 @@ const features = [
     { icon: CODE_ICON, title: "Code generation", text: "Take design decisions back into your editor in 12 languages." },
     { icon: faBoxOpen, title: "Structure complex systems", text: "Organize classes into hosts, packages and reusable groups." },
     { icon: faNoteSticky, title: "Make decisions visible", text: "Capture notes, tags and errors alongside your model." },
-    { icon: faFloppyDisk, title: "Keep your progress", text: "Save projects to your browser under your signed-in account." },
+    { icon: faFloppyDisk, title: "Keep your progress", text: "Save projects to your account and access them across devices." },
 ];
 
 export function Home() {

@@ -1,6 +1,8 @@
 import { faFolderOpen } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useRef, useState } from "react";
+import { fetchGithubFile } from "@/lib/github-import";
+import { Input } from "./ui/input";
 import { importCode, type Source } from "@/lib/importers";
 import { languageById, languageOfFile, LANGUAGES } from "@/lib/languages";
 import type { Diagram, LanguageId } from "@/lib/uml";
@@ -13,6 +15,7 @@ import { NativeSelect } from "./ui/native-select";
 type Props = { diagram: Diagram; onImport: (diagram: Diagram) => void; onClose: () => void };
 
 export function ImportDialog({ diagram, onImport, onClose }: Props) {
+    const [github,setGithub]=useState("");
     const [language, setLanguage] = useState<LanguageId>("java");
     const [code, setCode] = useState("");
     const [message, setMessage] = useState("");
@@ -65,6 +68,7 @@ export function ImportDialog({ diagram, onImport, onClose }: Props) {
                 <input ref={picker} type="file" multiple hidden accept={LANGUAGES.flatMap((l) => l.extensions.map((e) => `.${e}`)).join()}
                     onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void openFiles(files); }} />
             </div>
+            <div className="mb-4 flex items-end gap-2"><div className="flex-1"><Field label="Public GitHub source file"><Input placeholder="https://github.com/owner/repo/blob/main/file.ts" value={github} onChange={e=>setGithub(e.target.value)}/></Field></div><Button variant="outline" disabled={busy||!github.trim()} onClick={()=>void run(fetchGithubFile(github).then(s=>[s]))}>Import GitHub file</Button></div>
             <CodeEditor value={code} mode={languageById(language).aceMode} label="Code to import" onChange={setCode} />
             <p role="status" className="mt-2 min-h-5 text-sm text-destructive">{message}</p>
             <p className="text-xs text-muted-foreground">A class with the same name as one in the diagram replaces it. You can undo this.</p>

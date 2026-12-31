@@ -3,8 +3,10 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useAccountId } from "@/accounts/RequireSession";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { listProjects, newProject, openProject, removeProject, saveProject, type Project } from "@/lib/projects";
-import type { Saved } from "@/lib/saved";
+import { listProjects, openProject, type Project } from "@/lib/projects";
+import { listCloud, createCloud, getCloud, projectAction } from "@/projects/client";
+import { blankSnapshot, type CloudProject } from "@/projects/contracts";
+import { ProjectManageDialog } from "./ProjectManageDialog";
 import { Header } from "./Header";
 import { LinkButton } from "./LinkButton";
 import { Page } from "./Page";
@@ -16,59 +18,36 @@ const matches = (project: Project, search: string) => `${project.name} ${project
 
 export function Dashboard() {
     const userId = useAccountId()!;
-    const [projects, setProjects] = useState(() => listProjects(userId));
+    const [projects, setProjects] = useState<CloudProject[]>([]);
+    const [legacy, setLegacy] = useState(() => listProjects(userId));
+    const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
     const [search, setSearch] = useState("");
     const [sort, setSort] = useState<"recent" | "name">("recent");
     const [view, setView] = useState<"grid" | "list">("grid");
-    const [dialog, setDialog] = useState<{ project?: Project } | null>(wantsNew ? {} : null);
-    const [deleted, setDeleted] = useState<{ project: Project; saved: Saved | null } | null>(null);
+    const [dialog, setDialog] = useState<{ project?: CloudProject } | null>(wantsNew ? {} : null);
+    const [manage,setManage]=useState<CloudProject|null>(null);
+    const [deleted, setDeleted] = useState<CloudProject | null>(null);
     const [error, setError] = useState("");
     const shown = projects.filter((p) => matches(p, search)).sort((a,b) => sort === "name" ? a.name.localeCompare(b.name) : b.updated - a.updated);
-
-    // projects can change in another tab, or in the editor before coming back
-    useEffect(() => {
-        const refresh = () => setProjects(listProjects(userId));
-        window.addEventListener("storage", refresh);
-        window.addEventListener("pageshow", refresh);
-        return () => {
-            window.removeEventListener("storage", refresh);
-            window.removeEventListener("pageshow", refresh);
-        };
-    }, [userId]);
-
-    const store = (action: () => void) => {
-        try {
-            action();
-            setError("");
-            return true;
-        } catch {
-            setError("This browser couldn't save that. Its storage may be full or turned off.");
-            return false;
-        } finally {
-            setProjects(listProjects(userId));
-        }
-    };
-    const closeDialog = () => {
-        setDialog(null);
-        history.replaceState(null, "", location.pathname); // or a reload would open it again
-    };
-    const save = (project: Project) => {
-        const isNew = !dialog?.project;
-        if (store(() => saveProject(userId, project))) {
-            closeDialog();
-            if (isNew) location.href = `/editor?project=${encodeURIComponent(project.id)}`;
-        }
-    };
-    const copy = (p: Project) => store(() => saveProject(userId, newProject(`${p.name} copy`, p.description), openProject(userId, p.id)));
-    const remove = (project: Project) => {
-        if (!window.confirm(`Delete "${project.name}" from your workspace?`)) return;
-        const saved = openProject(userId, project.id);
-        if (store(() => removeProject(userId, project.id))) setDeleted({ project, saved });
-    };
-    const restore = () => {
-        if (deleted && store(() => saveProject(userId, deleted.project, deleted.saved))) setDeleted(null);
-    };
-
+    const imported=new Set(projects.flatMap(p=>p.clientId?[p.clientId]:[]));
+    const oldProjects=legacy.filter(p=>!imported.has(p.id));
+    const refresh=async()=>{const list=await listCloud();setProjects(list);setLegacy(listProjects(userId));};
+    useEffect(()=>{
+        let active=true;
+        const load=()=>void listCloud().then(list=>{if(active){setProjects(list);setLoading(false);}}).catch(()=>{if(active){setError("Cloud projects could not be loaded. Your previous browser projects remain on this device.");setLoading(false);}});
+        load();window.addEventListener("pageshow",load);
+        return()=>{active=false;window.removeEventListener("pageshow",load);};
+    },[userId]);
+    async function run(fn:()=>Promise<void>){if(busy)return;setBusy(true);setError("");try{await fn();await refresh();}catch(e){setError(e instanceof Error?e.message:"Unable to update cloud projects.");}finally{setBusy(false);}}
+    const closeDialog=()=>{setDialog(null);history.replaceState(null,"",location.pathname);};
+    const save=(project:Project)=>void run(async()=>{
+        if(dialog?.project){await projectAction({action:"rename",id:project.id,revision:dialog.project.revision,name:project.name,description:project.description});closeDialog();}
+        else {const created=await createCloud(project.name,project.description,blankSnapshot,project.id);closeDialog();location.href="/editor?project="+created.id;}
+    });
+    const copy=(p:CloudProject)=>void run(async()=>{const doc=await getCloud(p.id);await createCloud((p.name+" copy").slice(0,80),p.description,doc.snapshot);});
+    const remove=(p:CloudProject)=>{if(window.confirm("Remove this cloud project? Its public link will stop working."))void run(async()=>{await projectAction({action:"delete",id:p.id,revision:p.revision});setDeleted(p);});};
+    const restore=()=>{if(deleted)void run(async()=>{await projectAction({action:"undelete",id:deleted.id});setDeleted(null);});};
+    const importBrowser=()=>void run(async()=>{for(const p of oldProjects){await createCloud(p.name.slice(0,80)||"Untitled project",p.description.slice(0,200),openProject(userId,p.id)??blankSnapshot,p.id);} });
     return (
         <Page>
             <Header tabs={[["Workspace", "/dashboard"], ["Demo", "/editor?demo"]]} />
@@ -79,7 +58,7 @@ export function Dashboard() {
                     <a href="/account#billing"><span aria-hidden="true">◉</span> AI plans &amp; credits</a>
                     <a href="/editor?demo"><span aria-hidden="true">◇</span> Example diagram</a>
                     <button className="site-button site-button-outline mt-4 w-full" onClick={() => setDialog({})}><FontAwesomeIcon icon={faPlus} /> New project</button>
-                    <div className="workspace-storage"><strong>On this device</strong><p>Your diagrams are saved in this browser for your account. They do not sync between devices yet.</p></div>
+                    <div className="workspace-storage"><strong>Cloud workspace</strong><p>Save privately to your account, access diagrams across devices, and manage sharing.</p></div>
                 </aside>
                 <section className="workspace-main" aria-labelledby="workspace-title">
                     <div className="workspace-heading">
@@ -97,14 +76,16 @@ export function Dashboard() {
                         </div>
                     </div>
                     <p role="alert" className="mt-4 text-sm font-semibold text-red-700 empty:hidden">{error}</p>
-                    {deleted && <div role="status" className="workspace-toast">Deleted {deleted.project.name}. <button type="button" onClick={restore}>Undo</button></div>}
-                    {projects.length === 0 ? (
+                    {deleted && <div role="status" className="workspace-toast">Deleted {deleted.name}. <button type="button" onClick={restore}>Undo</button></div>}
+                    {oldProjects.length>0&&<div className="workspace-toast">Found {oldProjects.length} previous browser project(s). Import copies without deleting your originals. <button type="button" disabled={busy} onClick={importBrowser}>Import browser projects</button></div>}
+                    {loading?<p role="status" className="py-10">Loading cloud projects…</p>:projects.length === 0 ? (
                         <div className="workspace-empty"><div className="workspace-empty-icon" aria-hidden="true">◇</div><h2>Create your first project</h2><p>Start with a blank diagram, then add classes, connect relationships or import existing source code.</p><button className="site-button site-button-primary" onClick={() => setDialog({})}><FontAwesomeIcon icon={faPlus} /> New project</button><LinkButton href="/editor?demo" outline>Explore sample</LinkButton></div>
                     ) : shown.length === 0 ? <div className="workspace-empty"><h2>No matching projects</h2><p>Try another search term.</p><button onClick={() => setSearch("")} className="site-button site-button-outline">Clear search</button></div> : (
-                        <><p className="workspace-results">{shown.length} {shown.length === 1 ? "project" : "projects"}</p><ul className="workspace-projects" data-view={view}>{shown.map(p => <ProjectCard key={p.id} project={p} onEdit={() => setDialog({ project: p })} onCopy={() => copy(p)} onDelete={() => remove(p)} />)}</ul></>
+                        <><p className="workspace-results">{shown.length} {shown.length === 1 ? "project" : "projects"}</p><ul className="workspace-projects" data-view={view}>{shown.map(p => <ProjectCard key={p.id} project={p} onEdit={() => setDialog({ project: p })} onCopy={() => copy(p)} onDelete={() => remove(p)} onManage={()=>setManage(p)} busy={busy} />)}</ul></>
                     )}
                 </section>
             </main>
+            {manage&&<ProjectManageDialog project={manage} onClose={()=>setManage(null)} onChanged={()=>void refresh().catch(()=>setError("Unable to refresh workspace."))}/>}
             {dialog && <ProjectDialog project={dialog.project} onSave={save} onClose={closeDialog} />}
         </Page>
     );

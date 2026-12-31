@@ -1,31 +1,32 @@
 import Stripe from "stripe";
 import type {Plan} from "./plans";
 import {accountRow,transaction} from "./store";
-import {priceIdFor,stripeTestConfig} from "./stripe-config";
+import {priceIdFor,stripeConfig} from "./stripe-config";
 import {canApplyGrant,paidEventInvoiceId,paidInvoiceGrant,stringId} from "./stripe-grants";
 
-const config=stripeTestConfig(process.env);
+const config=stripeConfig(process.env);
 const stripe=config?new Stripe(config.key,{timeout:10_000,maxNetworkRetries:1}):null;
-export const checkoutEnabled=!!(stripe&&config);
-export const portalEnabled=!!(checkoutEnabled&&config?.portalConfiguration);
+export const checkoutMode=config?.live?"live":"test";
+export const checkoutEnabled=!!(stripe&&config?.checkoutEnabled);
+export const portalEnabled=!!(stripe&&config?.portalConfiguration);
 export async function checkout(id:string,plan:Plan){
-    if(!config||!stripe||!plan)throw new Error("Test checkout is not configured");
+    if(!config?.checkoutEnabled||!stripe||!plan)throw new Error("Checkout is not configured");
     const priceId=priceIdFor(config,plan);
     if(!priceId)throw new Error("Invalid plan");
     const price=await stripe.prices.retrieve(priceId);
-    if(!price.active||price.livemode||price.currency!=="usd"||price.unit_amount!==plan*100||price.recurring?.interval!=="month"||price.recurring.interval_count!==1||price.recurring.usage_type!=="licensed")throw new Error("Invalid plan price");
+    if(!price.active||price.livemode!==config.live||price.currency!=="usd"||price.unit_amount!==plan*100||price.recurring?.interval!=="month"||price.recurring.interval_count!==1||price.recurring.usage_type!=="licensed")throw new Error("Invalid plan price");
     return transaction(async db=>{
         const a=await accountRow(db,id);
         if(a.paid_end&&new Date(a.paid_end)>new Date())throw new Error("A paid cycle is already active");
         if(a.stripe_subscription){
             const sub=await stripe!.subscriptions.retrieve(a.stripe_subscription);
-            if(sub.livemode||!["canceled","incomplete_expired"].includes(sub.status))throw new Error("Manage your existing subscription first");
+            if(sub.livemode!==config.live||!["canceled","incomplete_expired"].includes(sub.status))throw new Error("Manage your existing subscription first");
         }
-        const customer=a.stripe_customer??(await stripe!.customers.create({metadata:{uml_user:id,umlpro_environment:"development"}},{idempotencyKey:"uml-dev-customer-"+id})).id;
+        const customer=a.stripe_customer??(await stripe!.customers.create({metadata:{uml_user:id,umlpro_environment:config.environment}},{idempotencyKey:"uml-"+config.environment+"-customer-"+id})).id;
         await db.query("UPDATE uml_billing_account SET stripe_customer=$2 WHERE user_id=$1",[id,customer]);
         if(a.checkout_id){
             const previous=await stripe!.checkout.sessions.retrieve(a.checkout_id);
-            if(previous.livemode||stringId(previous.customer)!==customer)throw new Error("Invalid checkout ownership");
+            if(previous.livemode!==config.live||stringId(previous.customer)!==customer)throw new Error("Invalid checkout ownership");
             if(previous.status==="open"){
                 if(previous.metadata?.plan===String(plan)&&previous.ui_mode==="embedded_page"&&previous.client_secret)return {clientSecret:previous.client_secret,publishableKey:config.publishableKey};
                 await stripe!.checkout.sessions.expire(previous.id);
@@ -34,15 +35,15 @@ export async function checkout(id:string,plan:Plan){
                 const subId=stringId(previous.subscription);
                 if(!subId)throw new Error("Payment is processing");
                 const pending=await stripe!.subscriptions.retrieve(subId);
-                if(pending.livemode||stringId(pending.customer)!==customer||!["canceled","incomplete_expired"].includes(pending.status))throw new Error("Payment is processing");
+                if(pending.livemode!==config.live||stringId(pending.customer)!==customer||!["canceled","incomplete_expired"].includes(pending.status))throw new Error("Payment is processing");
             }
         }
         const session=await stripe!.checkout.sessions.create({
             mode:"subscription",ui_mode:"embedded_page",allowed_payment_method_types:["card"],redirect_on_completion:"never",adaptive_pricing:{enabled:false},customer,client_reference_id:id,
-            line_items:[{price:priceId,quantity:1}],metadata:{plan:String(plan),umlpro_environment:"development"},
-            subscription_data:{metadata:{uml_user:id,umlpro_environment:"development"}},
-        },{idempotencyKey:"uml-dev-embedded-checkout-"+id+"-"+plan+"-"+(a.checkout_id??"initial")});
-        if(session.livemode||session.ui_mode!=="embedded_page"||!session.client_secret)throw new Error("Checkout unavailable");
+            line_items:[{price:priceId,quantity:1}],metadata:{plan:String(plan),umlpro_environment:config.environment},
+            subscription_data:{metadata:{uml_user:id,umlpro_environment:config.environment}},
+        },{idempotencyKey:"uml-"+config.environment+"-embedded-checkout-"+id+"-"+plan+"-"+(a.checkout_id??"initial")});
+        if(session.livemode!==config.live||session.ui_mode!=="embedded_page"||!session.client_secret)throw new Error("Checkout unavailable");
         await db.query("UPDATE uml_billing_account SET checkout_id=$2 WHERE user_id=$1",[id,session.id]);
         return {clientSecret:session.client_secret,publishableKey:config.publishableKey};
     });
@@ -50,7 +51,7 @@ export async function checkout(id:string,plan:Plan){
 export async function portal(id:string){
     if(!portalEnabled||!config?.portalConfiguration||!stripe)throw new Error("Portal unavailable");
     const portal=await stripe.billingPortal.configurations.retrieve(config.portalConfiguration);
-    if(portal.livemode||!portal.active||portal.features.subscription_update.enabled||
+    if(portal.livemode!==config.live||!portal.active||portal.features.subscription_update.enabled||
         !portal.features.subscription_cancel.enabled||portal.features.subscription_cancel.mode!=="at_period_end")throw new Error("Unsafe portal configuration");
     return transaction(async db=>{
         const a=await accountRow(db,id);
@@ -83,8 +84,8 @@ export async function webhook(req:Request){
     let event:Stripe.Event;
     try{event=await stripe.webhooks.constructEventAsync(await boundedBody(req),signature,config.webhookSecret);}
     catch{return new Response("Invalid signature or body",{status:400});}
-    if(event.livemode!==false)return new Response("Live events disabled",{status:400});
-    const invoiceId=paidEventInvoiceId(event);
+    if(event.livemode!==config.live)return new Response("Wrong Stripe environment",{status:400});
+    const invoiceId=paidEventInvoiceId(event,config.live);
     if(!invoiceId)return new Response("Ignored");
     try{
         // Retrieve current canonical records with SDK's pinned API version. A CLI listener may
@@ -102,6 +103,6 @@ export async function webhook(req:Request){
             if(!inserted.rowCount)return;
             await db.query("UPDATE uml_billing_account SET stripe_subscription=$2,plan=$3,paid_start=$4,paid_end=$5 WHERE user_id=$1",[a.user_id,grant.subscription,grant.plan,grant.start,grant.end]);
         });
-    }catch{console.error("Stripe test invoice verification or grant failed");return new Response("Retry later",{status:503});}
+    }catch{console.error("Stripe invoice verification or grant failed");return new Response("Retry later",{status:503});}
     return new Response("OK");
 }

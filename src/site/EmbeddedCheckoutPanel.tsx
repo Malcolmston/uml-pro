@@ -24,7 +24,7 @@ export function EmbeddedCheckoutPanel({details,onComplete,onCancel}:{details:Che
     const options=useMemo(()=>({clientSecret:details.clientSecret,onComplete}),[details.clientSecret,onComplete]);
     return <section className="rounded-xl border bg-white text-slate-900 p-4 grid gap-4" aria-labelledby="checkout-title">
         <div className="flex items-center justify-between flex-wrap gap-3">
-            <div><h3 className="font-semibold text-xl" id="checkout-title">Secure checkout</h3><p className="text-sm text-slate-600">Test payment only. Card information is handled by Stripe.</p></div>
+            <div><h3 className="font-semibold text-xl" id="checkout-title">Secure checkout</h3><p className="text-sm text-slate-600">{details.publishableKey.startsWith("pk_live_")?"Recurring paid subscription. Card information is handled by Stripe.":"Test payment only. Card information is handled by Stripe."}</p></div>
             <button className="site-button site-button-outline" onClick={onCancel}>Back to plans</button>
         </div>
         {failed?<p role="alert" className="text-red-700">Stripe checkout could not load. Go back and retry.</p>:stripe?<EmbeddedCheckoutProvider stripe={stripe} options={options}><EmbeddedCheckout /></EmbeddedCheckoutProvider>:<p role="status">Loading secure checkout…</p>}

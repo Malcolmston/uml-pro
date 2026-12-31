@@ -1,6 +1,6 @@
 import { faSparkles } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { ClassDialog } from "./components/ClassDialog";
 import { CodeDialog } from "./components/CodeDialog";
@@ -13,11 +13,13 @@ import { UmlDiagram, type View } from "./components/UmlDiagram";
 import { Button } from "./components/ui/button";
 import { addLink, nextNoteId, saveNode, saveNote } from "./lib/edit";
 import { demo } from "./lib/demo";
-import { DEFAULT_ID, keyOf, projectName, touchProject } from "./lib/projects";
+import { DEFAULT_ID, keyOf } from "./lib/projects";
 import { RELATION_TOOLS } from "./lib/tools";
 import { languageOf, type Diagram, type Kind, type Relation, type UmlNode, type UmlNote } from "./lib/uml";
 import { useAccountId } from "./accounts/RequireSession";
 import { useDiagram } from "./lib/useDiagram";
+import type {ProjectDocument} from "./projects/contracts";
+import {createCloud} from "./projects/client";
 import "./index.css";
 
 type Open =
@@ -40,10 +42,10 @@ const freeName = (diagram: Diagram) => {
     return i === 1 ? "NewClass" : `NewClass${i}`;
 };
 
-export function App() {
+export function App({cloud}:{cloud?:ProjectDocument} = {}) {
     const userId = useAccountId();
-    const name = isDemo ? "Demo" : projectName(userId!, projectId);
-    const { diagram, offsets, setOffsets, change, replace, undo, redo, canUndo, canRedo, storageStatus } = useDiagram(isDemo ? "uml-pro:demo" : keyOf(userId!, projectId), isDemo ? demo : BLANK);
+    const name = isDemo ? "Demo" : cloud?.name??"Untitled project";
+    const { diagram, offsets, setOffsets, change, replace, undo, redo, canUndo, canRedo, storageStatus, retry } = useDiagram(isDemo ? "uml-pro:demo" : keyOf(userId!, cloud?.id??projectId), isDemo ? demo : BLANK, cloud);
     const [open, setOpen] = useState<Open | null>(null);
     const [link, setLink] = useState<{ type: Relation; from?: string } | null>(null);
     const [isAsking, setIsAsking] = useState(false);
@@ -54,11 +56,7 @@ export function App() {
     const from = diagram.nodes.find((n) => n.id === link?.from)?.id;
 
     // a project is on the dashboard from its first change
-    const opened = useRef(diagram);
     useEffect(() => { document.title = `${name} | UML Pro`; }, [name]);
-    useEffect(() => {
-        if (!isDemo && diagram !== opened.current) touchProject(userId!, projectId);
-    }, [diagram]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -86,8 +84,8 @@ export function App() {
     return (
         <div className="editor-shell">
             <header className="editor-topbar">
-                <div className="editor-identity"><a href="/dashboard" aria-label="Back to workspace" className="editor-logo">U<span>.</span></a><span className="editor-divider" aria-hidden="true">/</span><div className="editor-title"><h1>{name}</h1><p>{isDemo ? "Demo workspace" : storageStatus === "error" ? "Changes could not be saved" : storageStatus === "saved" ? "Saved on this device" : "Saving…"}</p></div></div>
-                <div className="editor-actions">
+                <div className="editor-identity"><a href="/dashboard" aria-label="Back to workspace" className="editor-logo">U<span>.</span></a><span className="editor-divider" aria-hidden="true">/</span><div className="editor-title"><h1>{name}</h1><p>{isDemo ? "Demo workspace" : storageStatus === "conflict" ? "A collaborator saved a newer version" : storageStatus === "error" ? "Changes could not be synced" : storageStatus === "saved" ? "Saved to cloud" : "Saving…"}</p></div></div>
+                <div className="editor-actions">{cloud&&(storageStatus==="error"||storageStatus==="conflict")&&<><Button size="sm" variant="outline" onClick={retry}>Retry</Button><Button size="sm" variant="outline" onClick={()=>void createCloud((cloud.name+" recovered").slice(0,80),cloud.description,{diagram,offsets}).then(p=>{try{localStorage.removeItem(keyOf(userId!,cloud.id)+":draft");}catch{}location.href="/editor?project="+p.id;}).catch(()=>alert("Could not save a copy. Your local draft remains on this device."))}>Save as copy</Button></>}
                     <Button variant="outline" size="sm" aria-expanded={showTools} aria-controls="editor-tools" onClick={() => setShowTools(v => !v)}>{showTools ? "Hide tools" : "Tools"}</Button>
                     {isDemo ? <a href="/signin" className="editor-signin">Sign in</a> : <Button size="sm" onClick={() => setIsAsking(v => !v)} aria-expanded={isAsking}><FontAwesomeIcon icon={faSparkles} /> Assistant</Button>}
                 </div>
@@ -125,7 +123,7 @@ export function App() {
                         <Button size="sm" variant="outline" onClick={() => setLink(null)}>Cancel</Button>
                     </div>
                 )}
-                <footer className="editor-status"><span>{diagram.nodes.length} {diagram.nodes.length === 1 ? "class" : "classes"} · {diagram.links.length} {diagram.links.length === 1 ? "connection" : "connections"}</span><span>{isDemo ? "Demo" : "Local project"}</span></footer>
+                <footer className="editor-status"><span>{diagram.nodes.length} {diagram.nodes.length === 1 ? "class" : "classes"} · {diagram.links.length} {diagram.links.length === 1 ? "connection" : "connections"}</span><span>{isDemo ? "Demo" : "Cloud project"}</span></footer>
             </main>
             {!isDemo && <AssistantPanel saved={{ diagram, offsets }} isOpen={isAsking} onClose={() => setIsAsking(false)} />}
             </div>

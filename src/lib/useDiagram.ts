@@ -3,6 +3,8 @@ import { dropEmptyHosts } from "./edit";
 import { carryOffsets, type Offsets } from "./layout";
 import { load, type Saved } from "./saved";
 import type { Diagram } from "./uml";
+import { useCloudSync } from "@/projects/useCloudSync";
+import type {ProjectDocument} from "@/projects/contracts";
 
 const LIMIT = 100; // undo steps
 
@@ -13,21 +15,24 @@ const push = ({ past, now }: History, next: Saved, gesture?: object): History =>
     ({ past: [...past, now].slice(-LIMIT), now: next, future: [], gesture });
 
 // the diagram and where its boxes were dragged, with undo, kept in this browser under "key" between visits
-export function useDiagram(key: string, initial: Diagram) {
-    const [history, setHistory] = useState<History>(() => ({ past: [], now: load(key) ?? { diagram: initial, offsets: {} }, future: [] }));
+export function useDiagram(key: string, initial: Diagram, cloud?:ProjectDocument) {
+    const [history, setHistory] = useState<History>(() => ({ past: [], now: cloud?.snapshot ?? load(key) ?? { diagram: initial, offsets: {} }, future: [] }));
     const { now, past, future } = history;
     const [storageStatus, setStorageStatus] = useState<"saving" | "saved" | "error">("saving");
 
+    const sync=useCloudSync(cloud,now,(snapshot)=>setHistory({past:[],now:snapshot,future:[]}),key+":draft");
     useEffect(() => {
+        if(cloud)return;
         try {
             localStorage.setItem(key, JSON.stringify(now));
             setStorageStatus("saved");
         } catch { setStorageStatus("error"); }
-    }, [key, now]);
+    }, [key, now,cloud]);
 
     return {
         ...now,
-        storageStatus,
+        storageStatus:cloud?sync.status:storageStatus,
+        retry:sync.retry,
         canUndo: past.length > 0,
         canRedo: future.length > 0,
         // "renamed" is a class whose name the edit changes

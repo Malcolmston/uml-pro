@@ -55,8 +55,8 @@ export function BillingPanel(){
             const payload=await response.json();
             if(!response.ok)throw new Error(payload.error);
             if(action==="checkout"){
-                if(typeof payload.clientSecret!=="string"||!payload.clientSecret.startsWith("cs_test_")||
-                    typeof payload.publishableKey!=="string"||!payload.publishableKey.startsWith("pk_test_"))throw new Error("Invalid test checkout");
+                if(typeof payload.clientSecret!=="string"||!payload.clientSecret.startsWith(billing?.checkoutMode==="live"?"cs_live_":"cs_test_")||
+                    typeof payload.publishableKey!=="string"||!payload.publishableKey.startsWith(billing?.checkoutMode==="live"?"pk_live_":"pk_test_"))throw new Error("Invalid checkout");
                 setCheckoutDetails({clientSecret:payload.clientSecret,publishableKey:payload.publishableKey});
                 setPending(false);
                 return;
@@ -68,7 +68,7 @@ export function BillingPanel(){
     }
     return <section id="billing" className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-semibold">AI plans and credits</h2><p className="text-sm text-slate-500">Monthly credits reset at renewal. No automatic overage charges.</p></div>{billing?.portal&&<button className="site-button site-button-outline" disabled={pending||!!checkoutDetails||processing} onClick={()=>void open("portal")}>Manage subscription</button>}</div>
-        {billing&&<div className="rounded-xl border bg-white p-5 grid gap-2"><strong>{usd(billing.remaining)} available of {usd(billing.allowance)}</strong><progress className="w-full" value={billing.remaining} max={billing.allowance}/><p className="text-sm text-slate-500">{usd(billing.reserved)} reserved · Renews {new Date(billing.renews).toLocaleDateString()}</p>{billing.checkout&&<p className="text-sm">Stripe test checkout — no real charges.</p>}</div>}
+        {billing&&<div className="rounded-xl border bg-white p-5 grid gap-2"><strong>{usd(billing.remaining)} available of {usd(billing.allowance)}</strong><progress className="w-full" value={billing.remaining} max={billing.allowance}/><p className="text-sm text-slate-500">{usd(billing.reserved)} reserved · Renews {new Date(billing.renews).toLocaleDateString()}</p>{billing.checkout&&<p className="text-sm">{billing.checkoutMode==="live"?"Secure Stripe subscription checkout.":"Stripe test checkout — no real charges."}</p>}</div>}
         {error&&<p role="alert" className="text-red-700">{error}</p>}
         {processing&&<p role="status">Payment received. Waiting for Stripe to confirm your AI credits.</p>}
         {checkoutDetails?<EmbeddedCheckoutPanel details={checkoutDetails} onComplete={completed} onCancel={canceled}/>:<PricingCards billing={billing} pending={pending||processing} onChoose={p=>void open("checkout",p)}/>}

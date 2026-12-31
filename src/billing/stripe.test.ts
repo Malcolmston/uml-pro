@@ -1,6 +1,6 @@
 import {describe,expect,test} from "bun:test";
 import Stripe from "stripe";
-import {stripeTestConfig} from "./stripe-config";
+import {stripeTestConfig,stripeConfig} from "./stripe-config";
 import {canApplyGrant,paidEventInvoiceId,paidInvoiceGrant} from "./stripe-grants";
 import {PLANS} from "./plans";
 
@@ -94,4 +94,17 @@ describe("canonical invoice paid credits",()=>{
     expect(paidEventInvoiceId({...event,type:"invoice.payment_failed"} as Stripe.Event)).toBeNull();
     await expect(stripe.webhooks.constructEventAsync(payload+" ",header,"whsec_test")).rejects.toThrow();
   });
+});
+
+test("live checkout is independently gated; mismatched modes and hosts fail closed",()=>{
+  const live={...env,VERCEL_ENV:"production",APP_ORIGIN:"https://www.umlpro.app",
+    STRIPE_LIVE_BILLING_ENABLED:"true",STRIPE_SECRET_KEY:"rk_live_example",PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_live_example"};
+  const prepared=stripeConfig(live)!;
+  expect(prepared.live).toBe(true);
+  expect(prepared.checkoutEnabled).toBe(false);
+  expect(stripeConfig({...live,STRIPE_LIVE_CHECKOUT_ENABLED:"true"})?.checkoutEnabled).toBe(true);
+  for(const wrong of [{STRIPE_LIVE_BILLING_ENABLED:"false"},{STRIPE_SECRET_KEY:"rk_test_example"},{PUBLIC_STRIPE_PUBLISHABLE_KEY:"pk_test_example"},{APP_ORIGIN:"https://dev.umlpro.app"}])expect(stripeConfig({...live,...wrong})).toBeNull();
+  const r=records();r.invoice.livemode=true;r.invoice.lines.data[0]!.livemode=true;r.subscription.livemode=true;r.subscription.metadata.umlpro_environment="production";
+  expect(paidInvoiceGrant(r.invoice as unknown as Stripe.Invoice,r.subscription as unknown as Stripe.Subscription,prepared)?.plan).toBe(20);
+  expect(paidInvoiceGrant(r.invoice as unknown as Stripe.Invoice,r.subscription as unknown as Stripe.Subscription,config)).toBeNull();
 });
