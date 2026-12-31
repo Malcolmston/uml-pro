@@ -18,6 +18,9 @@
     "@radix-ui/react-context-menu": "^2.5.3",
     "@radix-ui/react-label": "^2.1.7",
     "@radix-ui/react-slot": "^1.2.3",
+    "@sentry/bun": "^11.30.0",
+    "@sentry/node": "^11.30.0",
+    "@sentry/react": "^11.30.0",
     "ace-builds": "^1.45.2",
     "ai": "^7.1.23",
     "better-auth": "^1.7.32",
@@ -35,6 +38,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@sentry/cli": "^4.9.0",
     "@types/bun": "latest",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",

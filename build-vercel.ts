@@ -1,5 +1,6 @@
 import { cp, rm } from "node:fs/promises";
 import path from "node:path";
+import { sentryArtifacts } from "./sentry-artifacts";
 
 const out = ".vercel/output";
 await rm(out, { recursive: true, force: true });
@@ -26,10 +27,15 @@ for (const page of protectedPages) {
 }
 for (const [name, entry] of Object.entries(functions)) {
   const fn = `${out}/functions/${name}.func`;
-  const result = await Bun.build({ entrypoints: [entry], outdir: fn, naming: "index.mjs", target: "node", format: "esm", external: ["pg-native"] });
+  const instrumented = `${out}/${name.replaceAll("/", "-")}-instrumented.ts`;
+  await Bun.write(instrumented, `import { nodeMonitoring } from ${JSON.stringify(path.resolve("src/observability/node.ts"))};\nimport handler from ${JSON.stringify(path.resolve(entry))};\nexport default {fetch: nodeMonitoring.wrap(handler.fetch)};\n`);
+  const result = await Bun.build({ entrypoints: [instrumented], outdir: fn, naming: "index.mjs", target: "node", format: "esm", external: ["pg-native"], sourcemap: "linked" });
   if (!result.success) throw new Error("Failed to build " + name);
+  await rm(instrumented);
   await Bun.write(`${fn}/.vc-config.json`, JSON.stringify({
     runtime: "nodejs24.x", handler: "index.mjs", launcherType: "Nodejs", supportsResponseStreaming: true, maxDuration: 120,
   }));
 }
 for (const page of protectedPages) await rm(`${out}/${page}-entry.ts`);
+
+await sentryArtifacts(`${out}/functions`);

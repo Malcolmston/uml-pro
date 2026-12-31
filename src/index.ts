@@ -1,3 +1,5 @@
+import { bunMonitoring } from "./observability/bun";
+import { publicMonitoringConfig } from "./observability/config";
 import { serve } from "bun";
 import { accounts, verifiedSession } from "./accounts/server";
 import { protectedPage } from "./accounts/access";
@@ -8,8 +10,8 @@ import signin from "./signin.html";
 import signup from "./signup.html";
 
 // Protected HTML is built before startup; never register it as a public HTML bundle.
-const protectedRoute = (page: "dashboard" | "editor") => async (req: Request) =>
-    protectedPage(req, page, await Bun.file(`dist/${page}.html`).text(), verifiedSession);
+const protectedRoute = (page: "dashboard" | "editor") => bunMonitoring.wrap(async (req: Request) =>
+    protectedPage(req, page, await Bun.file(`dist/${page}.html`).text(), verifiedSession));
 const assets = Object.fromEntries(
     [...new Bun.Glob("*").scanSync({ cwd: "dist", onlyFiles: true })]
         .filter((file) => !file.endsWith(".html") && !file.endsWith(".map"))
@@ -29,10 +31,11 @@ const server = serve({
     "/editor/": protectedRoute("editor"),
     "/signin": signin,
     "/signup": signup,
-    "/api/auth/*": accounts,
-    "/api/chat": { POST: accountChat },
-    "/api/billing": billing,
-    "/api/billing/webhook": billing,
+    "/api/observability/config": () => Response.json(publicMonitoringConfig(), { headers: { "Cache-Control": "no-store" } }),
+    "/api/auth/*": bunMonitoring.wrap(accounts),
+    "/api/chat": { POST: bunMonitoring.wrap(accountChat) },
+    "/api/billing": bunMonitoring.wrap(billing),
+    "/api/billing/webhook": bunMonitoring.wrap(billing),
   },
 
   development: process.env.NODE_ENV !== "production" && {
