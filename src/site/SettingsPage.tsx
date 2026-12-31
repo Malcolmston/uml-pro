@@ -54,7 +54,7 @@ function Profile(){
 
 function RecoveryEmail(){
     const {data:session}=account.useSession();const [enabled,setEnabled]=useState(false);const [busy,setBusy]=useState(false);const [note,setNote]=useState<Note>();
-    useEffect(()=>{fetch("/api/auth/options",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(o=>setEnabled(o.recovery===true)).catch(()=>{});},[]);
+    useEffect(()=>{fetch("/api/auth/options",{cache:"no-store"}).then(async(r):Promise<{recovery?:boolean}>=>r.ok?await r.json() as {recovery?:boolean}:{}).then(o=>setEnabled(o.recovery===true)).catch(()=>{});},[]);
     if(!enabled||!session)return null;
     const user=session.user,real=!!user.email&&!user.email.endsWith(".invalid");
     async function change(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setNote(undefined);const f=new FormData(e.currentTarget);

@@ -15,7 +15,7 @@ if(resetToken)history.replaceState(null,"",location.pathname+"?recover=1");
 export function SignIn(){return resetToken||new URLSearchParams(location.search).has("recover")?<RecoveryPage/>:<NormalSignIn/>;}
 function RecoveryPage(){
     const [available,setAvailable]=useState<boolean>();const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [done,setDone]=useState(false);
-    useEffect(()=>{fetch("/api/auth/options",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(o=>setAvailable(o.recovery===true)).catch(()=>setAvailable(false));},[]);
+    useEffect(()=>{fetch("/api/auth/options",{cache:"no-store"}).then(async(r):Promise<{recovery?:boolean}>=>r.ok?await r.json() as {recovery?:boolean}:{}).then(o=>setAvailable(o.recovery===true)).catch(()=>setAvailable(false));},[]);
     const submit=async(data:FormData)=>{
         if(!available)return;setBusy(true);setError("");
         try{
@@ -33,7 +33,7 @@ function RecoveryPage(){
     const back=<p className="mt-5 text-sm"><a className="underline" href="/signin">Back to sign in</a></p>;
     if(available===false)return <AccountPage title="Recovery unavailable" text="Password recovery is not configured yet." button="Back to sign in" busy={false} error="" onSubmit={()=>{location.replace("/signin");}}>{null}</AccountPage>;
     if(done)return <AccountPage title={resetToken?"Password updated":"Check your email"} text={resetToken?"Sign in with your new password. Other sessions have been revoked.":"If that address belongs to a verified password account, a recovery link will arrive shortly."} button="Sign in" busy={false} error="" onSubmit={()=>{location.replace("/signin");}}>{null}</AccountPage>;
-    return <AccountPage title={resetToken?"Choose a new password":"Recover your account"} text={available===false?"Password recovery is not configured yet.":resetToken?"Your link expires after 15 minutes.":"Enter the verified email you added to your account."} button={resetToken?"Reset password":"Send recovery link"} busy={busy||available!==true} error={error} onSubmit={submit} after={back}>
+    return <AccountPage title={resetToken?"Choose a new password":"Recover your account"} text={resetToken?"Your link expires after 15 minutes.":"Enter the verified email you added to your account."} button={resetToken?"Reset password":"Send recovery link"} busy={busy||available!==true} error={error} onSubmit={submit} after={back}>
         {resetToken?<><Field label="New password"><Input name="password" type="password" minLength={8} maxLength={128} autoComplete="new-password" required/></Field><Field label="Confirm password"><Input name="confirm" type="password" minLength={8} maxLength={128} autoComplete="new-password" required/></Field></>:<Field label="Verified recovery email"><Input name="email" type="email" required autoComplete="email"/></Field>}
     </AccountPage>;
 }
