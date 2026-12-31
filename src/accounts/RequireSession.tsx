@@ -1,5 +1,8 @@
-import { useEffect, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { account } from "./client";
+
+const AccountId = createContext<string | null>(null);
+export const useAccountId = () => useContext(AccountId);
 
 export function RequireSession({ children }: { children: ReactNode }) {
     const { data: session, isPending, error, refetch } = account.useSession();
@@ -14,5 +17,5 @@ export function RequireSession({ children }: { children: ReactNode }) {
             </div>
         </main>
     );
-    return <>{children}</>;
+    return <AccountId.Provider key={session.user.id} value={session.user.id}>{children}</AccountId.Provider>;
 }

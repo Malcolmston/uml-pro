@@ -1,5 +1,6 @@
 import { faCopy, faPen, faTrash } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useAccountId } from "@/accounts/RequireSession";
 import { useMemo } from "react";
 import { DiagramPicture } from "@/components/DiagramPicture";
 import { openProject, type Project } from "@/lib/projects";
@@ -9,7 +10,8 @@ type Props = { project: Project; onEdit: () => void; onCopy: () => void; onDelet
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function ProjectCard({ project, onEdit, onCopy, onDelete }: Props) {
-    const saved = useMemo(() => openProject(project.id), [project]);
+    const userId = useAccountId()!;
+    const saved = useMemo(() => openProject(userId, project.id), [userId, project]);
     const { nodes = [], notes = [] } = saved?.diagram ?? {};
     const errors = notes.filter((n) => n.kind === "error").length;
     const actions = [

@@ -1,5 +1,6 @@
 import { faMagnifyingGlass, faPlus } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useAccountId } from "@/accounts/RequireSession";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { listProjects, newProject, openProject, removeProject, saveProject, type Project } from "@/lib/projects";
@@ -14,7 +15,8 @@ const wantsNew = new URLSearchParams(location.search).has("new");
 const matches = (project: Project, search: string) => `${project.name} ${project.description}`.toLowerCase().includes(search.trim().toLowerCase());
 
 export function Dashboard() {
-    const [projects, setProjects] = useState(listProjects);
+    const userId = useAccountId()!;
+    const [projects, setProjects] = useState(() => listProjects(userId));
     const [search, setSearch] = useState("");
     const [dialog, setDialog] = useState<{ project?: Project } | null>(wantsNew ? {} : null);
     const [deleted, setDeleted] = useState<{ project: Project; saved: Saved | null } | null>(null);
@@ -23,14 +25,14 @@ export function Dashboard() {
 
     // projects can change in another tab, or in the editor before coming back
     useEffect(() => {
-        const refresh = () => setProjects(listProjects());
+        const refresh = () => setProjects(listProjects(userId));
         window.addEventListener("storage", refresh);
         window.addEventListener("pageshow", refresh);
         return () => {
             window.removeEventListener("storage", refresh);
             window.removeEventListener("pageshow", refresh);
         };
-    }, []);
+    }, [userId]);
 
     const store = (action: () => void) => {
         try {
@@ -41,7 +43,7 @@ export function Dashboard() {
             setError("This browser couldn't save that. Its storage may be full or turned off.");
             return false;
         } finally {
-            setProjects(listProjects());
+            setProjects(listProjects(userId));
         }
     };
     const closeDialog = () => {
@@ -51,15 +53,15 @@ export function Dashboard() {
     const save = (project: Project) => {
         const isNew = !dialog?.project;
         closeDialog();
-        if (store(() => saveProject(project)) && isNew) location.href = `/editor?project=${project.id}`;
+        if (store(() => saveProject(userId, project)) && isNew) location.href = `/editor?project=${project.id}`;
     };
-    const copy = (p: Project) => store(() => saveProject(newProject(`${p.name} copy`, p.description), openProject(p.id)));
+    const copy = (p: Project) => store(() => saveProject(userId, newProject(`${p.name} copy`, p.description), openProject(userId, p.id)));
     const remove = (project: Project) => {
-        const saved = openProject(project.id);
-        if (store(() => removeProject(project.id))) setDeleted({ project, saved });
+        const saved = openProject(userId, project.id);
+        if (store(() => removeProject(userId, project.id))) setDeleted({ project, saved });
     };
     const restore = () => {
-        if (deleted && store(() => saveProject(deleted.project, deleted.saved))) setDeleted(null);
+        if (deleted && store(() => saveProject(userId, deleted.project, deleted.saved))) setDeleted(null);
     };
 
     return (
@@ -71,7 +73,7 @@ export function Dashboard() {
                     <div>
                         <p className="text-xs font-semibold uppercase tracking-[0.35em] text-amber-700">Dashboard</p>
                         <h1 className="mt-3 text-4xl font-semibold text-balance">Every blueprint in one place.</h1>
-                        <p className="mt-3 text-slate-700">Projects are saved in this browser, on this device.</p>
+                        <p className="mt-3 text-slate-700">Projects are saved on this device, separately for your account.</p>
                     </div>
                     <button type="button" onClick={() => setDialog({})}
                         className="rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white outline-none transition hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2">

@@ -47,3 +47,7 @@ To add a language, add a generator and an importer, list them in the two `index.
 ### Private workspace routes
 
 Dashboard and non-demo editor pages require a valid session at the server, as does the AI assistant. The public demo does not use the AI assistant. Local development builds the protected pages before startup; rerun the build after changing dashboard or editor client code.
+
+### Account-scoped local projects
+
+New projects are stored under account-specific browser keys. Older unscoped projects are intentionally left intact but not automatically attached to an account, because the browser cannot establish their owner. They require an explicit recovery/import workflow. Browser storage is not encrypted or synced; this is application-level separation, not protection against someone with access to the browser profile or developer tools.

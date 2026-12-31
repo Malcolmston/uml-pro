@@ -16,6 +16,7 @@ import { demo } from "./lib/demo";
 import { DEFAULT_ID, keyOf, projectName, touchProject } from "./lib/projects";
 import { RELATION_TOOLS } from "./lib/tools";
 import { languageOf, type Diagram, type Kind, type Relation, type UmlNode, type UmlNote } from "./lib/uml";
+import { useAccountId } from "./accounts/RequireSession";
 import { useDiagram } from "./lib/useDiagram";
 import "./index.css";
 
@@ -40,8 +41,9 @@ const freeName = (diagram: Diagram) => {
 };
 
 export function App() {
-    const name = isDemo ? "Demo" : projectName(projectId);
-    const { diagram, offsets, setOffsets, change, replace, undo, redo, canUndo, canRedo } = useDiagram(isDemo ? "uml-pro:demo" : keyOf(projectId), isDemo ? demo : BLANK);
+    const userId = useAccountId();
+    const name = isDemo ? "Demo" : projectName(userId!, projectId);
+    const { diagram, offsets, setOffsets, change, replace, undo, redo, canUndo, canRedo } = useDiagram(isDemo ? "uml-pro:demo" : keyOf(userId!, projectId), isDemo ? demo : BLANK);
     const [open, setOpen] = useState<Open | null>(null);
     const [link, setLink] = useState<{ type: Relation; from?: string } | null>(null);
     const [isAsking, setIsAsking] = useState(false);
@@ -54,7 +56,7 @@ export function App() {
     const opened = useRef(diagram);
     useEffect(() => { document.title = `${name} | UML Pro`; }, []);
     useEffect(() => {
-        if (!isDemo && diagram !== opened.current) touchProject(projectId);
+        if (!isDemo && diagram !== opened.current) touchProject(userId!, projectId);
     }, [diagram]);
 
     useEffect(() => {
