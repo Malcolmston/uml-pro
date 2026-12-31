@@ -10,6 +10,7 @@ import { billing } from "./billing/route";
 import home from "./index.html";
 import signin from "./signin.html";
 import signup from "./signup.html";
+import gallery from "./gallery.html";
 import share from "./share.html";
 
 // Protected HTML is built before startup; never register it as a public HTML bundle.
@@ -37,6 +38,7 @@ const server = serve({
     "/editor/": protectedRoute("editor"),
     "/signin": signin,
     "/signup": signup,
+    "/gallery": gallery,
     "/share": share,
     "/api/observability/config": () => Response.json(publicMonitoringConfig(), { headers: { "Cache-Control": "no-store" } }),
     "/api/auth/*": bunMonitoring.wrap(accounts),

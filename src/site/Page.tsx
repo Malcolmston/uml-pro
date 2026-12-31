@@ -8,7 +8,7 @@ export const Page = ({ children }: { children: ReactNode }) => (
         {children}
         <footer className="site-footer">
             <Brand />
-            <nav aria-label="Footer"><a href="/">Home</a><a href="/dashboard">Workspace</a></nav>
+            <nav aria-label="Footer"><a href="/">Home</a><a href="/gallery">Gallery</a><a href="/dashboard">Workspace</a></nav>
             <span className="text-sm text-slate-500">Design with clarity.</span>
         </footer>
     </div>

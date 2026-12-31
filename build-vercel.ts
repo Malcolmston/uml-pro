@@ -15,7 +15,7 @@ await Bun.write(`${out}/config.json`, JSON.stringify({
     ...protectedPages.map((page) => ({ src: `^/${page}(?:\\.html|/)$`, dest: `/${page}` })),
     { handle: "filesystem" }, { src: "^/api/billing/webhook$", dest: "/api/billing" }, { src: "^/api/auth/.*$", dest: "/api/auth" },
   ],
-  overrides: Object.fromEntries(["signin", "signup", "share"].map((page) => [`${page}.html`, { path: page }])),
+  overrides: Object.fromEntries(["signin", "signup", "share", "gallery"].map((page) => [`${page}.html`, { path: page }])),
 }));
 
 const functions: Record<string, string> = { "api/projects": "src/projects/route.ts", "api/chat": "src/assistant/vercel.ts", "api/billing": "src/billing/route.ts", "api/auth": "src/accounts/vercel.ts", "api/account/usage": "src/accounts/usage.ts" };

@@ -4,30 +4,104 @@ import { Field } from "@/components/Field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { newProject, type Project } from "@/lib/projects";
+import { fullPrivate, type WorkspaceUsage } from "@/projects/limits";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faLock, faGlobe } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 
-type Props = { project?: Project; onSave: (project: Project) => void; onClose: () => void };
+type Props = {
+    project?: Project;
+    usage?: WorkspaceUsage;
+    busy: boolean;
+    problem: string;
+    onSave: (project: Project, listed: boolean) => void;
+    onClose: () => void;
+};
 
-export function ProjectDialog({ project, onSave, onClose }: Props) {
-    const [name, setName] = useState(project?.name ?? "Untitled project");
-    const [description, setDescription] = useState(project?.description ?? "");
+export function ProjectDialog({ project, usage, busy, problem, onSave, onClose }: Props) {
+    const [draft] = useState(() => project ?? newProject("Untitled project", ""));
+    const [name, setName] = useState(draft.name);
+    const [description, setDescription] = useState(draft.description);
     const [error, setError] = useState("");
-
+    const [listed, setListed] = useState(false);
+    const full = !project && fullPrivate(usage);
     const save = (e: FormEvent) => {
         e.preventDefault();
         if (!name.trim()) return setError("Give the project a name.");
-        const text = { name: name.trim(), description: description.trim() };
-        onSave(project ? { ...project, ...text } : newProject(text.name, text.description));
+        if (busy || (full && !listed)) return;
+        onSave({ ...draft, name: name.trim(), description: description.trim() }, listed);
     };
-
     return (
         <Dialog title={project ? "Edit project" : "New project"} onClose={onClose}>
             <form onSubmit={save} className="grid gap-4">
-                <Field label="Name"><Input value={name} maxLength={80} autoFocus onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} /></Field>
-                <Field label="Description"><Input value={description} maxLength={200} placeholder="Optional" onChange={(e) => setDescription(e.target.value)} /></Field>
-                <p role="alert" className="text-sm text-destructive empty:hidden">{error}</p>
+                <Field label="Name">
+                    <Input
+                        value={name}
+                        maxLength={80}
+                        autoFocus
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => setName(e.target.value)}
+                    />
+                </Field>
+                <Field label="Description">
+                    <Input
+                        value={description}
+                        maxLength={200}
+                        placeholder="Optional"
+                        onChange={(e) => setDescription(e.target.value)}
+                    />
+                </Field>
+                {!project && (
+                    <fieldset className="grid gap-2">
+                        <legend className="font-semibold text-sm mb-2">Visibility</legend>
+                        <label className="project-visibility">
+                            <input
+                                type="radio"
+                                name="visibility"
+                                disabled={full}
+                                checked={!listed && !full}
+                                onChange={() => setListed(false)}
+                            />
+                            <FontAwesomeIcon icon={faLock} />
+                            <span>
+                                <strong>Private</strong>
+                                <small>
+                                    {full
+                                        ? "All five slots are in use."
+                                        : "Only you and people you invite can open this project."}
+                                </small>
+                            </span>
+                        </label>
+                        <label className="project-visibility">
+                            <input type="radio" name="visibility" checked={listed} onChange={() => setListed(true)} />
+                            <FontAwesomeIcon icon={faGlobe} />
+                            <span>
+                                <strong>Public</strong>
+                                <small>
+                                    Anyone can see your username, diagram, notes and future edits in the gallery.
+                                </small>
+                            </span>
+                        </label>
+                        {full && (
+                            <p className="text-sm text-slate-600">
+                                Choose Public or{" "}
+                                <a className="underline" href="/account#billing">
+                                    upgrade for unlimited private projects
+                                </a>
+                                .
+                            </p>
+                        )}
+                    </fieldset>
+                )}
+                <p role="alert" className="text-sm text-destructive empty:hidden">
+                    {error || problem}
+                </p>
                 <div className="flex justify-end gap-2">
-                    <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-                    <Button type="submit">{project ? "Save" : "Create project"}</Button>
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" disabled={busy || (full && !listed)}>
+                        {project ? "Save" : listed ? "Create public project" : "Create project"}
+                    </Button>
                 </div>
             </form>
         </Dialog>

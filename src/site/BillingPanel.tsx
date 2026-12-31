@@ -1,3 +1,6 @@
+import {storageLimits,formatBytes,type WorkspaceUsage} from "@/projects/limits";
+import {storageUsage} from "@/projects/client";
+import {StorageMeter} from "./StorageMeter";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmbeddedCheckoutPanel, type CheckoutDetails } from "./EmbeddedCheckoutPanel";
 import { allowance, changeQuote, PLANS, usd, type BillingStatus, type Plan, type ChangeQuote } from "@/billing/plans";
@@ -67,7 +70,7 @@ export function PricingCards({ billing, onChoose, pending, initial }: CardsProps
                         ? [
                               "Visual UML editor",
                               "Source import and code generation",
-                              "Cloud projects and sharing",
+                              "Public gallery and link sharing",
                               "Economy AI models",
                           ]
                         : plan === 20
@@ -150,6 +153,8 @@ export function PricingCards({ billing, onChoose, pending, initial }: CardsProps
                             <li>
                                 <b>{usd(allowance(plan)).replace(".00", "")} in monthly AI credits</b>
                             </li>
+                            <li>{formatBytes(storageLimits[plan])} cloud storage</li>
+                            <li>{plan?"Unlimited private projects":"5 private projects"}</li>
                             {perks.map((item) => (
                                 <li key={item}>{item}</li>
                             ))}
@@ -262,6 +267,12 @@ function PlanReview({
 }
 export function BillingPanel() {
     const [billing, setBilling] = useState<BillingStatus>();
+    const [usage,setUsage]=useState<WorkspaceUsage>();
+    useEffect(()=>{
+        let active=true;
+        if(billing)storageUsage().then(u=>{if(active)setUsage(u)}).catch(()=>{});
+        return ()=>{active=false;};
+    },[billing?.plan]);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const [details, setDetails] = useState<CheckoutDetails>();
@@ -417,6 +428,7 @@ export function BillingPanel() {
                             </button>
                         )}
                     </div>
+                    {usage&&<StorageMeter usage={usage}/>}
                     {billing.paymentReviewRequired || billing.paymentAttention ? (
                         <p role="alert" className="plan-message plan-error">
                             {billing.paymentReviewRequired

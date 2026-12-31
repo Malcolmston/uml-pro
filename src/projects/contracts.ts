@@ -26,7 +26,7 @@ const revision=z.number().int().min(1).max(2147483646);
 const title=z.string().trim().min(1).max(80),description=z.string().trim().max(200);
 export const publicToken=z.string().regex(/^[a-zA-Z0-9_-]{43}$/);
 export const projectCommand=z.discriminatedUnion("action",[
- z.object({action:z.literal("create"),clientId:z.string().regex(/^[a-zA-Z0-9-]{1,80}$/),name:title,description,snapshot:snapshotSchema}),
+ z.object({action:z.literal("create"),clientId:z.string().regex(/^[a-zA-Z0-9-]{1,80}$/),name:title,description,snapshot:snapshotSchema,listed:z.boolean().optional()}),
  z.object({action:z.literal("save"),id:projectId,revision,snapshot:snapshotSchema}),
  z.object({action:z.literal("rename"),id:projectId,revision,name:title,description}),
  z.object({action:z.literal("delete"),id:projectId,revision}),
@@ -34,14 +34,19 @@ export const projectCommand=z.discriminatedUnion("action",[
  z.object({action:z.literal("restore"),id:projectId,revision,version:revision}),
  z.object({action:z.literal("invite"),id:projectId,username:z.string().trim().regex(/^[a-zA-Z0-9_]{3,30}$/),role:z.enum(["viewer","editor"])}),
  z.object({action:z.literal("revoke"),id:projectId,username:z.string().trim().regex(/^[a-zA-Z0-9_]{3,30}$/)}),
+ z.object({action:z.literal("visibility"),id:projectId,revision,listed:z.boolean()}),
  z.object({action:z.literal("publish"),id:projectId}),
  z.object({action:z.literal("unpublish"),id:projectId}),
  z.object({action:z.literal("publicRead"),token:publicToken})
 ]);
 export type ProjectCommand=z.infer<typeof projectCommand>;
 export type Role="owner"|"editor"|"viewer";
-export type CloudProject={id:string;clientId?:string;name:string;description:string;updated:number;revision:number;role:Role;classes:number;errors:number;published?:boolean};
+export type CloudProject={id:string;clientId?:string;name:string;description:string;updated:number;revision:number;role:Role;classes:number;errors:number;published?:boolean;listed?:boolean;bytes?:number};
 export type ProjectDocument=CloudProject&{snapshot:Saved};
 export type Version={revision:number;name:string;createdAt:string};
 export type Collaborator={username:string;role:"viewer"|"editor"};
 export const canEdit=(role:Role)=>role==="owner"||role==="editor";
+
+export type GalleryItem={id:string;name:string;description:string;author:string|null;updated:number;classes:number;relationships:number;preview:{id:string;fields:string[]}[];edges:[number,number][]};
+export type GalleryResult={items:GalleryItem[];hasMore:boolean};
+export type GalleryDocument=Pick<GalleryItem,"id"|"name"|"description"|"author"|"updated"|"classes"|"relationships">&{snapshot:Saved};

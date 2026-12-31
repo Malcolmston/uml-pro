@@ -21,14 +21,14 @@ const features = [
 export function Home() {
     return (
         <Page>
-            <Header tabs={[["Features", "#features"], ["Code generation", "#code"], ["Pricing", "#pricing"], ["Workspace", "/dashboard"]]} />
+            <Header tabs={[["Features", "#features"], ["Code generation", "#code"], ["Gallery", "/gallery"], ["Pricing", "#pricing"], ["Workspace", "/dashboard"]]} />
             <main>
                 <section className="landing-hero">
                     <div className="hero-copy">
                         <p className="hero-eyebrow"><span /> The UML workspace for developers</p>
                         <h1>Design software.<br /><span>See the whole system.</span></h1>
                         <p>Shape your architecture on an interactive canvas. Import real source code, model relationships, and generate code without leaving your flow.</p>
-                        <div className="hero-actions"><LinkButton href="/dashboard?new">Start a project <span aria-hidden="true">→</span></LinkButton></div>
+                        <div className="hero-actions"><LinkButton href="/dashboard?new">Start a project <span aria-hidden="true">→</span></LinkButton><LinkButton href="/gallery" outline>Explore gallery</LinkButton></div>
                         <p className="hero-detail">12 languages · Class diagrams · Source import</p>
                     </div>
                     <div className="hero-preview">

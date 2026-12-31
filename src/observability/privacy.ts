@@ -7,7 +7,7 @@ export const privateDataCollection = {
     databaseQueryData: false, queues: false, hostName: false, stackFrameVariables: false, frameContextLines: 0,
 } satisfies ExhaustiveDataCollection;
 
-const routes = new Set(["/", "/editor", "/dashboard", "/account", "/api/account/usage", "/signin", "/signup", "/api/projects", "/share", "/api/chat", "/api/billing", "/api/billing/webhook", "/api/auth"]);
+const routes = new Set(["/", "/editor", "/dashboard", "/account", "/api/account/usage", "/signin", "/signup", "/api/projects", "/gallery", "/share", "/api/chat", "/api/billing", "/api/billing/webhook", "/api/auth"]);
 export function safeRoute(value: string): string {
     let path: string;
     try { path = new URL(value, "https://umlpro.app").pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"; }

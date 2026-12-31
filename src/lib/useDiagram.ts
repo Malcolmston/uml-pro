@@ -32,7 +32,7 @@ export function useDiagram(key: string, initial: Diagram, cloud?:ProjectDocument
     return {
         ...now,
         storageStatus:cloud?sync.status:storageStatus,
-        retry:sync.retry,
+        retry:sync.retry,listed:sync.listed,
         canUndo: past.length > 0,
         canRedo: future.length > 0,
         // "renamed" is a class whose name the edit changes

@@ -23,7 +23,7 @@ The assistant requires a verified account and available AI credits. Keep a proje
 
 ## Accounts
 
-People sign up with a name, age, username and password, using [Better Auth](https://better-auth.com) and Postgres. Accounts don't hold projects yet. Put these in `.env`, or in the Vercel project:
+People sign up with a name, age, username and password, using [Better Auth](https://better-auth.com) and Postgres. Put these in `.env`, or in the Vercel project:
 
 - `DATABASE_URL`: the Postgres database. Run `bun run migrate` once, and again after changing `src/accounts/auth.ts`
 - `BETTER_AUTH_SECRET`: a long random text, from `openssl rand -base64 32`
@@ -58,9 +58,24 @@ To add a language, add a generator and an importer, list them in the two `index.
 
 The dashboard, account, editor and AI assistant require a valid session at the server. Local development builds the protected pages before startup; rerun the build after changing dashboard or editor client code.
 
+### Cloud storage and gallery
+
+The dashboard and plan page show the account-wide total for active, owned documents. Usage includes the current diagram, offsets, name and description in bytes. Version backups, deleted projects and projects shared with you are excluded. A collaborator's edits use the owner's storage. The existing 500,000-byte request limit still applies to each write. The API checks growth, creation and restoration under a per-owner lock. An optional row in `uml_storage_override` sets an account-specific byte limit. Remove the row to restore the plan default.
+
+| Monthly plan | Storage | Private projects |
+| --- | --- | --- |
+| Free | 100 MB | 5 |
+| $20 | 1 GB | Unlimited |
+| $100 | 100 GB | Unlimited |
+| $200 | 1 TB | Unlimited |
+| $500 | 5 TB | Unlimited |
+| $1,000 | Unlimited | Unlimited |
+
+Storage uses decimal units and is independent of AI credits. An expired plan keeps all existing private projects private. When an account is over a limit, users can remove projects, reduce usage or upgrade. The private cap also counts unlisted links. The gallery at `/gallery` shows explicitly listed projects only. Listing shares the owner's username and the current project, including notes and future edits. Membership and history stay restricted. Making a listing private or deleting it also revokes the link. Undo restores a project as private if capacity allows.
+
 ### Account-scoped local projects
 
-New projects are stored under account-specific browser keys. Older unscoped projects are intentionally left intact but not automatically attached to an account, because the browser cannot establish their owner. They require an explicit recovery/import workflow. Browser storage is not encrypted or synced; this is application-level separation, not protection against someone with access to the browser profile or developer tools.
+Unsynced drafts and older local projects use account-specific browser keys. Older unscoped projects are intentionally left intact but not automatically attached to an account, because the browser cannot establish their owner. They require an explicit recovery/import workflow. Browser storage is not encrypted or synced; this is application-level separation, not protection against someone with access to the browser profile or developer tools.
 
 ### AI credits and Stripe
 
@@ -97,6 +112,6 @@ Bind `dev.umlpro.app` to the Vercel Preview environment for the `development` Gi
 
 ### Account settings and Apple sign-in
 
-The authenticated `/account` page contains profile, security, AI plans, individual AI usage and project preferences. Passkeys use the exact stable hostname as the relying party and require discoverable credentials with authenticator verification. When a session is at least 24 hours old, sign in again from the Passkeys section before registering a new credential. Password accounts may enroll in app-generated TOTP verification and recovery codes; Apple and Google manage their own sign-in verification. Account database migrations add user preference fields and passkey and two-factor tables. The browser-only project retention preference supports manual review and explicit deletion, not an automatic purge. Projects are private to the browser's account namespace; public sharing and cloud synchronization are not implemented.
+The authenticated `/account` page contains profile, security, AI plans, individual AI usage and project preferences. Passkeys use the exact stable hostname as the relying party and require discoverable credentials with authenticator verification. When a session is at least 24 hours old, sign in again from the Passkeys section before registering a new credential. Password accounts may enroll in app-generated TOTP verification and recovery codes; Apple and Google manage their own sign-in verification. Account database migrations add user preference fields and passkey and two-factor tables. The browser-only project retention preference supports manual review and explicit deletion, not an automatic purge. Manage sharing and gallery visibility in the workspace.
 
 For Sign in with Apple on the web, register a Services ID in [Apple Developer](https://developer.apple.com/account/) associated with a primary App ID enabled for Sign in with Apple. For the development service register domain `dev.umlpro.app` and exact return URL `https://dev.umlpro.app/api/auth/callback/apple`. Configure `APPLE_CLIENT_ID` (Services ID) and `APPLE_CLIENT_SECRET` (signed ES256 JWT, not the private key) in the development branch's Preview environment. Keep the private signing key out of the repository and rotate the JWT before it expires (Apple allows at most six months). The sign-in button remains disabled unless both secrets are present and the app is served over HTTPS at its stable hostname. Apple doesn't accept localhost web return URLs. Production uses a separate Services ID, `app.umlpro.web`, grouped with `app.umlpro.production`. The production domain is `www.umlpro.app` with return URL `https://www.umlpro.app/api/auth/callback/apple`. Set both Apple variables as sensitive values in the Vercel production environment. Rotate the client secret before it expires and redeploy. Keep development changes scoped to Preview.

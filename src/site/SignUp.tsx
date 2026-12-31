@@ -32,7 +32,7 @@ export function SignUp() {
 
     return (
         <AccountPage title={finishing ? "Finish your account" : "Create an account"} button={finishing ? "Finish" : "Create account"}
-            text={finishing ? "Pick a username and tell us your age." : "Your projects are saved privately to your account."}
+            text={finishing ? "Pick a username and tell us your age." : "Choose who can see each of your projects."}
             busy={busy} error={error} onSubmit={save}
             after={!finishing && <>
                 <GoogleButton onError={setError} callbackURL={next} />

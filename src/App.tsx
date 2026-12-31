@@ -38,7 +38,7 @@ const freeName = (diagram: Diagram) => {
 export function App({cloud}:{cloud:ProjectDocument}) {
     const userId = useAccountId();
     const name = cloud.name;
-    const { diagram, offsets, setOffsets, change, replace, undo, redo, canUndo, canRedo, storageStatus, retry } = useDiagram(keyOf(userId!, cloud.id), BLANK, cloud);
+    const { diagram, offsets, setOffsets, change, replace, undo, redo, canUndo, canRedo, storageStatus, retry, listed } = useDiagram(keyOf(userId!, cloud.id), BLANK, cloud);
     const [open, setOpen] = useState<Open | null>(null);
     const [link, setLink] = useState<{ type: Relation; from?: string } | null>(null);
     const [isAsking, setIsAsking] = useState(false);
@@ -77,8 +77,8 @@ export function App({cloud}:{cloud:ProjectDocument}) {
     return (
         <div className="editor-shell">
             <header className="editor-topbar">
-                <div className="editor-identity"><a href="/dashboard" aria-label="Back to workspace" className="editor-logo">U<span>.</span></a><span className="editor-divider" aria-hidden="true">/</span><div className="editor-title"><h1>{name}</h1><p>{storageStatus === "conflict" ? "A collaborator saved a newer version" : storageStatus === "error" ? "Changes could not be synced" : storageStatus === "saved" ? "Saved to cloud" : "Saving…"}</p></div></div>
-                <div className="editor-actions">{cloud&&(storageStatus==="error"||storageStatus==="conflict")&&<><Button size="sm" variant="outline" onClick={retry}>Retry</Button><Button size="sm" variant="outline" onClick={()=>void createCloud((cloud.name+" recovered").slice(0,80),cloud.description,{diagram,offsets}).then(p=>{try{localStorage.removeItem(keyOf(userId!,cloud.id)+":draft");}catch{}location.href="/editor?project="+p.id;}).catch(()=>alert("Could not save a copy. Your local draft remains on this device."))}>Save as copy</Button></>}
+                <div className="editor-identity"><a href="/dashboard" aria-label="Back to workspace" className="editor-logo">U<span>.</span></a><span className="editor-divider" aria-hidden="true">/</span><div className="editor-title"><h1>{name}</h1><p>{listed&&"Public · "}{storageStatus === "full" ? "Storage full — changes not synced" : storageStatus === "conflict" ? "A collaborator saved a newer version" : storageStatus === "error" ? "Changes could not be synced" : storageStatus === "saved" ? "Saved to cloud" : "Saving…"}</p></div></div>
+                <div className="editor-actions">{cloud&&(storageStatus==="error"||storageStatus==="conflict"||storageStatus==="full")&&<><Button size="sm" variant="outline" onClick={retry}>Retry</Button><Button size="sm" variant="outline" onClick={()=>void createCloud((cloud.name+" recovered").slice(0,80),cloud.description,{diagram,offsets}).then(p=>{try{localStorage.removeItem(keyOf(userId!,cloud.id)+":draft");}catch{}location.href="/editor?project="+p.id;}).catch(()=>alert("Could not save a copy. Your local draft remains on this device."))}>Save as copy</Button></>}
                     <Button variant="outline" size="sm" aria-expanded={showTools} aria-controls="editor-tools" onClick={() => setShowTools(v => !v)}>{showTools ? "Hide tools" : "Tools"}</Button>
                     <Button size="sm" onClick={() => setIsAsking(v => !v)} aria-expanded={isAsking}><FontAwesomeIcon icon={faSparkles} /> Assistant</Button>
                 </div>
@@ -116,7 +116,7 @@ export function App({cloud}:{cloud:ProjectDocument}) {
                         <Button size="sm" variant="outline" onClick={() => setLink(null)}>Cancel</Button>
                     </div>
                 )}
-                <footer className="editor-status"><span>{diagram.nodes.length} {diagram.nodes.length === 1 ? "class" : "classes"} · {diagram.links.length} {diagram.links.length === 1 ? "connection" : "connections"}</span><span>Cloud project</span></footer>
+                <footer className="editor-status"><span>{diagram.nodes.length} {diagram.nodes.length === 1 ? "class" : "classes"} · {diagram.links.length} {diagram.links.length === 1 ? "connection" : "connections"}</span><span>{listed?"Public gallery":"Cloud project"}</span></footer>
             </main>
             <AssistantPanel saved={{ diagram, offsets }} isOpen={isAsking} onClose={() => setIsAsking(false)} />
             </div>

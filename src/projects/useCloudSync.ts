@@ -2,8 +2,9 @@ import {useEffect,useRef,useState} from "react";
 import {getCloud,projectAction,ProjectError} from "./client";
 import type {ProjectDocument} from "./contracts";
 import type {Saved} from "../lib/saved";
-export type SyncStatus="saving"|"saved"|"error"|"conflict";
+export type SyncStatus="saving"|"saved"|"error"|"conflict"|"full";
 export function useCloudSync(cloud:ProjectDocument|undefined,now:Saved,apply:(data:Saved)=>void,draftKey:string){
+ const [listed,setListed]=useState(!!cloud?.listed);
  const [status,setStatus]=useState<SyncStatus>("saved");
  const revision=useRef(cloud?.revision??0),saved=useRef(JSON.stringify(cloud?.snapshot??now)),latest=useRef(now),applying=useRef(apply),blocked=useRef(false),active=useRef(true),inFlight=useRef(false),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  latest.current=now;applying.current=apply;
@@ -20,7 +21,7 @@ export function useCloudSync(cloud:ProjectDocument|undefined,now:Saved,apply:(da
    revision.current=result.revision;saved.current=serialized;
    if(!dirty()){clear();setStatus("saved");}else {draft();setStatus("saving");}
   }catch(e){
-   if(active.current){blocked.current=true;draft();setStatus(e instanceof ProjectError&&e.status===409?"conflict":"error");}
+   if(active.current){blocked.current=true;draft();setStatus(e instanceof ProjectError&&e.status===409?"conflict":e instanceof ProjectError&&e.status===422?"full":"error");}
   }finally{
    inFlight.current=false;
    if(active.current&&!blocked.current&&dirty())timer.current=setTimeout(()=>void flush(),500);
@@ -35,7 +36,7 @@ export function useCloudSync(cloud:ProjectDocument|undefined,now:Saved,apply:(da
    polling=true;
    try{
     const doc=await getCloud(cloud.id);
-    if(active.current&&!dirty()&&!inFlight.current&&doc.revision>revision.current){revision.current=doc.revision;saved.current=JSON.stringify(doc.snapshot);applying.current(doc.snapshot);setStatus("saved");}
+    if(active.current&&!dirty()&&!inFlight.current&&doc.revision>revision.current){setListed(!!doc.listed);revision.current=doc.revision;saved.current=JSON.stringify(doc.snapshot);applying.current(doc.snapshot);setStatus("saved");}
     if(doc.role==="viewer"&&active.current){blocked.current=true;setStatus("error");}
    }catch(e){if(active.current&&e instanceof ProjectError&&[401,403,404].includes(e.status)){blocked.current=true;setStatus("error");}}
    finally{polling=false;}
@@ -51,5 +52,5 @@ export function useCloudSync(cloud:ProjectDocument|undefined,now:Saved,apply:(da
   return()=>clearTimeout(timer.current);
  },[cloud?.id,now]);
  const retry=()=>{blocked.current=false;void flush();};
- return {status,retry};
+ return {status,retry,listed};
 }
