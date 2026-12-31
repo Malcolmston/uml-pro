@@ -17,7 +17,7 @@ bun run build    # the pages, in dist/
 
 The AI button in the editor uses [Vercel AI Gateway](https://vercel.com/docs/ai-gateway). On Vercel it signs in by itself. To use it on your own computer, make a key in the Vercel dashboard under AI Gateway and put it in `.env` as `AI_GATEWAY_API_KEY=...`. `AI_GATEWAY_MODEL` picks another model.
 
-The assistant doesn't ask people to sign in, so anyone who can open the site can use it. Set a budget for the project under AI Gateway before the site is public.
+The assistant requires a verified account and available AI credits. Keep a project budget in AI Gateway as an additional safeguard.
 
 `bun run build:vercel` puts everything Vercel needs, with the functions, in `.vercel/output`.
 
@@ -30,6 +30,16 @@ People sign up with a name, age, username and password, using [Better Auth](http
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: optional, they turn on the Google button. The OAuth client needs the redirect address `/api/auth/callback/google` for each site, such as `https://www.umlpro.app/api/auth/callback/google`
 
 There is no email for people who sign up with a username, so a forgotten password can't be reset.
+
+### Google sign-in for development and preview
+
+Keep the production OAuth client separate from development or preview. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), configure branding and audience, then create a **Web application** client. Add `http://localhost:3000` as the local origin and `http://localhost:3000/api/auth/callback/google` as its authorized redirect URI. For a Vercel preview, add its exact HTTPS origin and callback URI, not a wildcard. Download the client JSON to a private local folder and run:
+
+```bash
+python3 scripts/configure-google.py ~/Downloads/client_secret_....json
+```
+
+The script installs only the Google keys into ignored, owner-only `.env.local`, without printing either value. Never commit the download or environment file. For Vercel, configure the keys in the Preview environment only (or scope them to a specific branch), then redeploy that preview. Do not replace working production credentials. Google accounts still need a verified application session; no Drive or Gmail access is requested. The local server requires its own development database and auth secret before you can complete sign-in.
 
 ## Where things are
 

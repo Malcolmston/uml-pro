@@ -7,6 +7,6 @@ export const auth = makeAuth(pool);
 
 // answers everything under /api/auth
 export const accounts = (req: Request) =>
-    new URL(req.url).pathname === "/api/auth/options" ? Response.json({ google: !!google }) : auth.handler(req);
+    new URL(req.url).pathname === "/api/auth/options" ? Response.json({ google: !!google }, { headers: { "Cache-Control": "no-store" } }) : auth.handler(req);
 
 export const verifiedSession = sessionCheck(auth);

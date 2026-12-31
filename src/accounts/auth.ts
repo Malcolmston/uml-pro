@@ -18,11 +18,11 @@ function check<T>(schema: z.ZodType<T>, body: unknown): T {
     return result.data;
 }
 
-export const makeAuth = (database: BetterAuthOptions["database"]) => betterAuth({
+export const makeAuth = (database: BetterAuthOptions["database"], googleProvider = google) => betterAuth({
     database,
     baseURL: { allowedHosts: hosts },
     emailAndPassword: { enabled: true },
-    socialProviders: google && { google },
+    socialProviders: googleProvider && { google: googleProvider },
     user: { additionalFields: { age: { type: "number", required: false } } },
     plugins: [username()],
     disabledPaths: ["/sign-in/email"],

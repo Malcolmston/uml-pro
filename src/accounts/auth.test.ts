@@ -68,3 +68,22 @@ test("a real signed session can open the workspace; logout invalidates access", 
     expect((await post("/sign-out", {}, cookie)).status).toBe(200);
     expect((await page(cookie)).status).toBe(302);
 });
+
+test("Google OAuth starts with the app callback and basic identity scopes", async () => {
+    const db = { user: [], session: [], account: [], verification: [], rateLimit: [] };
+    const auth = makeAuth(memoryAdapter(db), { clientId:"example.apps.googleusercontent.com", clientSecret:"test-only-secret" });
+    const res = await auth.handler(new Request("http://localhost:3000/api/auth/sign-in/social", {
+        method:"POST", headers:{"content-type":"application/json",host:"localhost:3000",origin:"http://localhost:3000"},
+        body:JSON.stringify({provider:"google",callbackURL:"/dashboard",disableRedirect:true})
+    }));
+    expect(res.status).toBe(200);
+    const body=await res.json() as {url:string};
+    const url=new URL(body.url);
+    expect(url.origin).toBe("https://accounts.google.com");
+    expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:3000/api/auth/callback/google");
+    expect(url.searchParams.get("client_id")).toBe("example.apps.googleusercontent.com");
+    expect(url.searchParams.get("state")).toBeTruthy();
+    expect(url.searchParams.get("scope")).toContain("openid");
+    expect(url.searchParams.get("scope")).not.toContain("drive");
+    expect(body.url).not.toContain("test-only-secret");
+});
