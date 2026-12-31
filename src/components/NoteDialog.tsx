@@ -5,7 +5,7 @@ import { Dialog } from "./Dialog";
 import { Field } from "./Field";
 import { Preview } from "./Preview";
 import { Button } from "./ui/button";
-import { NativeSelect } from "./ui/native-select";
+import { Choice } from "./ui/select";
 import { Textarea } from "./ui/textarea";
 
 type Props = { note: UmlNote; isNew: boolean; diagram: Diagram; onSave: (note: UmlNote) => void; onClose: () => void };
@@ -31,10 +31,10 @@ export function NoteDialog({ note, isNew, diagram, onSave, onClose }: Props) {
                         placeholder={note.kind === "error" ? "What is wrong?" : "What should people know?"} />
                 </Field>
                 <Field label="Attach to">
-                    <NativeSelect value={on} onChange={(e) => setOn(e.target.value)}>
+                    <Choice value={on} onValueChange={selected=> setOn(selected)}>
                         <option value="">Nothing</option>
                         {diagram.nodes.map((n) => <option key={n.id}>{n.id}</option>)}
-                    </NativeSelect>
+                    </Choice>
                 </Field>
                 <Preview within={diagram} show={on ? [on] : []} notes={[draft]} />
                 <p role="alert" className="text-sm text-destructive empty:hidden">{error}</p>

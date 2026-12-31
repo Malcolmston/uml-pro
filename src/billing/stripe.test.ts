@@ -2,7 +2,7 @@ import {describe,expect,test} from "bun:test";
 import Stripe from "stripe";
 import {stripeTestConfig,stripeConfig} from "./stripe-config";
 import {canApplyGrant,paidEventInvoiceId,paidInvoiceGrant,riskEventCharge} from "./stripe-grants";
-import {PLANS} from "./plans";
+import {PLANS,changeQuote,CENT} from "./plans";
 
 const env={
   VERCEL_ENV:"preview",APP_ORIGIN:"https://dev.umlpro.app",
@@ -137,4 +137,33 @@ test("only matching-mode direct Stripe risk events can request a review",()=>{
   expect(riskEventCharge({...base,account:"acct_foreign"},true)).toBeNull();
   expect(riskEventCharge({...base,type:"charge.dispute.created",data:{object:{charge:"ch_qa"}}} as unknown as Stripe.Event,true)?.chargeId).toBe("ch_qa");
   expect(riskEventCharge({...base,type:"invoice.paid"} as Stripe.Event,true)).toBeNull();
+});
+
+test("only the pending upgrade and its exact one-use discount can grant credits",()=>{
+    const {invoice,subscription}=records(100);
+    const change={...changeQuote(20,100,new Date(end*1000).toISOString(),null,1265*CENT),
+        id:"intent",subscription:subscription.id,coupon:"expected",created:1};
+    const taxConfig={...config,automaticTax:true};
+    const paid=Object.assign(invoice,{
+        billing_reason:"subscription_update",amount_due:8735,amount_paid:8735,subtotal:10000,total:8735,
+        automatic_tax:{enabled:true,status:"complete",disabled_reason:null},amount_overpaid:0,starting_balance:0,
+        total_excluding_tax:8241,total_taxes:[{tax_behavior:"inclusive",amount:494}],
+        discounts:[{id:"di",source:{coupon:"expected"}}],
+        total_discount_amounts:[{discount:"di",amount:1265}],
+        total_pretax_credit_amounts:[{type:"discount",discount:"di",amount:1265}],
+    }) as unknown as Stripe.Invoice;
+    Object.assign(invoice.parent.subscription_details,{metadata:{uml_change:change.id}});
+    Object.assign(invoice.lines.data[0]!,{discounts:[]});
+    Object.assign(subscription,{automatic_tax:{enabled:true}});
+    Object.assign(subscription.items.data[0]!.price,{tax_behavior:"inclusive"});
+    const sub=subscription as unknown as Stripe.Subscription;
+    expect(paidInvoiceGrant(paid,sub,taxConfig,change)?.plan).toBe(100);
+    expect(paidInvoiceGrant(paid,sub,taxConfig)).toBeNull();
+    for(const altered of [{id:"other"},{subscription:"other"},{coupon:"other"},{credit:1266*CENT},{credit:1}]){
+        expect(paidInvoiceGrant(paid,sub,taxConfig,{...change,...altered})).toBeNull();
+    }
+    for(const altered of [{amount_paid:8734},{amount_due:10000},{total_excluding_tax:8735},{discounts:[]},
+        {billing_reason:"subscription_cycle"},{total_discount_amounts:[{discount:"other",amount:1265}]}]){
+        expect(paidInvoiceGrant({...paid,...altered} as Stripe.Invoice,sub,taxConfig,change)).toBeNull();
+    }
 });

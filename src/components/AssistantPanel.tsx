@@ -1,3 +1,4 @@
+import {Choice} from "@/components/ui/select";
 import { useChat } from "@ai-sdk/react";
 import { faSparkles, faTrash, faXmark } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -67,15 +68,15 @@ export function AssistantPanel({ saved, isOpen, onClose }: Props) {
 
             <div className="grid gap-2 border-b px-3 py-3 text-xs">
                 <label className="grid gap-1 font-medium">AI model
-                    <select className="rounded-md border bg-background p-2" value={model} disabled={isBusy||!billing} onChange={e=>setModel(e.target.value)}>
+                    <Choice className="rounded-md border bg-background p-2" value={model} disabled={isBusy||!billing} onValueChange={selected=>setModel(selected)}>
                         <option value="" disabled>Select model</option>{billing?.models.map(m=><option key={m.id} value={m.id}>{m.id}</option>)}
-                    </select>
+                    </Choice>
                 </label>
                 <p className="text-muted-foreground">{billing?usd(billing.remaining)+" AI credits remaining":"Sign in or retry to load AI credits."} · <a href="/account#billing" className="underline">Plans</a></p>
                 <label className="grid gap-1 font-medium">Diagram access
-                    <select className="rounded-md border bg-background p-2" disabled={isBusy} value={scope} onChange={e=>{setScope(e.target.value as Scope);setMessages([]);}}>
+                    <Choice className="rounded-md border bg-background p-2" disabled={isBusy} value={scope} onValueChange={selected=>{setScope(selected as Scope);setMessages([]);}}>
                         <option value="none">No diagram data</option><option value="mentioned">Only @mentioned classes</option><option value="diagram">Current diagram</option>
-                    </select>
+                    </Choice>
                 </label>
                 <div className="flex flex-wrap gap-3"><label><input type="checkbox" className="mr-1" checked={notes} disabled={scope==="none"||isBusy} onChange={e=>{setNotes(e.target.checked);setMessages([])}}/> Include notes</label><label><input type="checkbox" className="mr-1" checked={source} disabled={scope==="none"||isBusy} onChange={e=>{setSource(e.target.checked);setMessages([])}}/> Allow source previews</label></div>
                 <p className="text-muted-foreground">Read-only: code suggestions appear in chat. No files or diagrams are changed. Only the current question is sent; restate context for follow-ups.</p>

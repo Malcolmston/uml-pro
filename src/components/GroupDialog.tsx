@@ -7,7 +7,7 @@ import { Field } from "./Field";
 import { Preview } from "./Preview";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { NativeSelect } from "./ui/native-select";
+import { Choice } from "./ui/select";
 import { Switch } from "./ui/switch";
 
 export type Group = { kind: "host"; id?: string } | { kind: "package"; name?: string; host?: string } | { kind: "tag"; name?: string };
@@ -56,10 +56,10 @@ export function GroupDialog({ group, diagram, onSave, onClose }: Props) {
                 <Field label="Name"><Input value={name} autoFocus placeholder={PLACEHOLDER[word]} onChange={(e) => setName(e.target.value)} /></Field>
                 {isHost && (
                     <Field label="Language">
-                        <NativeSelect value={language} onChange={(e) => (e.target.value === "more" ? setShowAll(true) : setLanguage(e.target.value as LanguageId))}>
+                        <Choice value={language} onValueChange={selected=> (selected === "more" ? setShowAll(true) : setLanguage(selected as LanguageId))}>
                             {listed.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
                             {!showAll && <option value="more">More languages</option>}
-                        </NativeSelect>
+                        </Choice>
                     </Field>
                 )}
                 <fieldset>

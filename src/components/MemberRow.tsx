@@ -5,7 +5,7 @@ import type { Access, Member, Modifier, Param } from "@/lib/uml";
 import { ModifierPicker } from "./ModifierPicker";
 import { TypeSelect } from "./TypeSelect";
 import { Input } from "./ui/input";
-import { NativeSelect } from "./ui/native-select";
+import { Choice } from "./ui/select";
 
 const FIELD_MODS = ["static", "final", "transient", "volatile", "readonly", "const"];
 const METHOD_MODS = ["static", "final", "synchronized", "native", "strictfp", "async", "override", "virtual", "inline"];
@@ -39,10 +39,10 @@ export function MemberRow({ member, word, modifiers, classes, isNew, onChange, o
     return (
         <div className="grid gap-2 rounded-md border p-2">
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-2 sm:grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,11rem)_2rem]">
-                <NativeSelect aria-label={`${word} visibility`} value={access} className="h-8 font-medium" style={tint(ACCESS[access].color)}
-                    onChange={(e) => onChange({ ...member, access: e.target.value as Access })}>
+                <Choice aria-label={`${word} visibility`} value={access} className="h-8 font-medium" style={tint(ACCESS[access].color)}
+                    onValueChange={selected=> onChange({ ...member, access: selected as Access })}>
                     {(Object.keys(ACCESS) as Access[]).map((a) => <option key={a} value={a}>{ACCESS[a].symbol} {a}</option>)}
-                </NativeSelect>
+                </Choice>
                 <Input aria-label={`${word} name`} value={name} placeholder="name" autoFocus={isNew} ref={isNew ? focusInPopup : undefined} spellCheck={false} className="h-8 max-sm:order-first max-sm:col-span-3 font-mono text-[13px]"
                     onChange={(e) => onChange({ ...member, name: e.target.value })} />
                 <TypeSelect label={params ? "Returns" : "Field type"} value={type} classes={classes} extra={params && ["void"]}

@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useState } from "react";
 import { tint, typeColor } from "@/lib/members";
 import { Input } from "./ui/input";
-import { NativeSelect } from "./ui/native-select";
+import { Choice } from "./ui/select";
 
 const BASIC = ["String", "int", "long", "double", "boolean", "UUID", "Instant", "BigDecimal", "Object"];
 const OTHER = "other type";
@@ -32,12 +32,12 @@ export function TypeSelect({ label, value, classes, extra = [], onChange }: Prop
         );
     }
     return (
-        <NativeSelect aria-label={label} value={value} style={tint(typeColor(value))} className="h-8 font-medium" onChange={(e) => (e.target.value === OTHER ? setTyping(true) : onChange(e.target.value))}>
+        <Choice aria-label={label} value={value} style={tint(typeColor(value))} className="h-8 font-medium" onValueChange={selected=> (selected === OTHER ? setTyping(true) : onChange(selected))}>
             {!isListed && <option value={value}>{value || "No type"}</option>}
             <optgroup label="Basic">{options(basic)}</optgroup>
             {classes.length > 0 && <optgroup label="Your classes">{options(classes)}</optgroup>}
             <optgroup label="Lists">{options(lists)}</optgroup>
             <option value={OTHER}>Other type</option>
-        </NativeSelect>
+        </Choice>
     );
 }

@@ -10,7 +10,7 @@ import { MemberList } from "./MemberList";
 import { Preview } from "./Preview";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { NativeSelect } from "./ui/native-select";
+import { Choice } from "./ui/select";
 
 type Props = { node: UmlNode; isNew: boolean; diagram: Diagram; onSave: (node: UmlNode) => void; onClose: () => void };
 
@@ -63,18 +63,18 @@ export function ClassDialog({ node, isNew, diagram, onSave, onClose }: Props) {
                 <div className="grid grid-cols-2 gap-3">
                     <Field label="Name"><Input value={name} autoFocus onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} /></Field>
                     <Field label="Kind">
-                        <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+                        <Choice value={kind} onValueChange={selected=> setKind(selected as Kind)}>
                             {KIND_TOOLS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
-                        </NativeSelect>
+                        </Choice>
                     </Field>
                     <Field label="Package"><Input value={pkg} placeholder="com.example.app" onChange={(e) => setPkg(e.target.value)} /></Field>
                     <Field label="Tags"><Input value={tags} placeholder="core, needs review" onChange={(e) => setTags(e.target.value)} /></Field>
                     {diagram.hosts.length > 0 && (
                         <Field label="Host">
-                            <NativeSelect value={host} onChange={(e) => setHost(e.target.value)}>
+                            <Choice value={host} onValueChange={selected=> setHost(selected)}>
                                 <option value="">None</option>
                                 {diagram.hosts.map((h) => <option key={h.id}>{h.id}</option>)}
-                            </NativeSelect>
+                            </Choice>
                         </Field>
                     )}
                 </div>

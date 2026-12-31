@@ -7,7 +7,7 @@ import { CodeEditor } from "./CodeEditor";
 import { Dialog } from "./Dialog";
 import { Field } from "./Field";
 import { Button } from "./ui/button";
-import { NativeSelect } from "./ui/native-select";
+import { Choice } from "./ui/select";
 
 type Props = { nodes: UmlNode[]; diagram: Diagram; language: LanguageId; onClose: () => void };
 
@@ -39,14 +39,14 @@ export function CodeDialog({ nodes, diagram, language: initial, onClose }: Props
         <Dialog title={fileName} size="wide" onClose={onClose}>
             <div className="mb-3 grid grid-cols-2 gap-3">
                 <Field label="Language">
-                    <NativeSelect value={language} onChange={(e) => setLanguage(e.target.value as LanguageId)}>
+                    <Choice value={language} onValueChange={selected=> setLanguage(selected as LanguageId)}>
                         {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-                    </NativeSelect>
+                    </Choice>
                 </Field>
                 <Field label="Class">
-                    <NativeSelect value={id} onChange={(e) => setId(e.target.value)}>
+                    <Choice value={id} onValueChange={selected=> setId(selected)}>
                         {nodes.map((n) => <option key={n.id}>{n.id}</option>)}
-                    </NativeSelect>
+                    </Choice>
                 </Field>
             </div>
             <CodeEditor value={code} mode={languageById(language).aceMode} label={`${fileName} code`} />

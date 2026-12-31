@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS uml_billing_account (
 );
 ALTER TABLE uml_billing_account ADD COLUMN IF NOT EXISTS payment_review_required boolean NOT NULL DEFAULT false;
 ALTER TABLE uml_billing_account ADD COLUMN IF NOT EXISTS payment_attention boolean NOT NULL DEFAULT false;
+ALTER TABLE uml_billing_account ADD COLUMN IF NOT EXISTS scheduled_plan integer CHECK(scheduled_plan IN (20,100,200,500,1000));
+ALTER TABLE uml_billing_account ADD COLUMN IF NOT EXISTS plan_change jsonb;
 CREATE TABLE IF NOT EXISTS uml_billing_risk_event (
   event_id text PRIMARY KEY,
   user_id text NOT NULL REFERENCES uml_billing_account(user_id),
@@ -35,6 +37,7 @@ CREATE TABLE IF NOT EXISTS uml_ai_period (
   reserved bigint NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id,period_key)
 );
+ALTER TABLE uml_ai_period ADD COLUMN IF NOT EXISTS rollover_to text;
 CREATE TABLE IF NOT EXISTS uml_ai_usage (
   id uuid PRIMARY KEY,
   user_id text NOT NULL,

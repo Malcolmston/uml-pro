@@ -2,7 +2,7 @@ import { useState } from "react";
 import { isModifier, modifierColor } from "@/lib/members";
 import type { Modifier } from "@/lib/uml";
 import { Input } from "./ui/input";
-import { NativeSelect } from "./ui/native-select";
+import { Choice } from "./ui/select";
 import { Switch } from "./ui/switch";
 
 const OTHER = "other modifier";
@@ -25,12 +25,12 @@ export function ModifierPicker({ label, mods, shown = [], more, onChange }: Prop
                 <div key={mod}><Switch label={mod} color={modifierColor(mod)} checked={mods.includes(mod)} onChange={(on) => onChange(mod, on)} /></div>
             ))}
             {text === undefined ? (
-                <NativeSelect aria-label={label} value="" className="h-7 w-auto border-dashed text-xs text-muted-foreground"
-                    onChange={(e) => (e.target.value === OTHER ? setText("") : onChange(e.target.value, true))}>
+                <Choice aria-label={label} value="" className="h-7 w-auto border-dashed text-xs text-muted-foreground"
+                    onValueChange={selected=> (selected === OTHER ? setText("") : onChange(selected, true))}>
                     <option value="" disabled>Add modifier</option>
                     {more.filter((m) => !switches.includes(m)).map((m) => <option key={m}>{m}</option>)}
                     <option value={OTHER}>Other modifier</option>
-                </NativeSelect>
+                </Choice>
             ) : (
                 <Input aria-label={label} value={text} autoFocus placeholder="one word" maxLength={30} spellCheck={false} autoCapitalize="none" className="h-7 w-28 font-mono text-xs"
                     onChange={(e) => setText(e.target.value)} onBlur={add}

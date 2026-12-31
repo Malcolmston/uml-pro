@@ -1,3 +1,4 @@
+import {Choice} from "@/components/ui/select";
 import { faMagnifyingGlass, faPlus } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useAccountId } from "@/accounts/RequireSession";
@@ -71,7 +72,7 @@ export function Dashboard() {
                             <Input type="search" value={search} placeholder="Search projects…" onChange={(e) => setSearch(e.target.value)} className="border-0 shadow-none bg-transparent focus-visible:ring-0" />
                         </label>
                         <div className="workspace-controls">
-                            <label className="workspace-sort"><span className="sr-only">Sort projects</span><select value={sort} onChange={e => setSort(e.target.value as typeof sort)}><option value="recent">Recently updated</option><option value="name">Name A–Z</option></select></label>
+                            <label className="workspace-sort"><span className="sr-only">Sort projects</span><Choice value={sort} onValueChange={selected=> setSort(selected as typeof sort)}><option value="recent">Recently updated</option><option value="name">Name A–Z</option></Choice></label>
                             <div className="workspace-view" aria-label="Project layout"><button aria-pressed={view === "grid"} onClick={() => setView("grid")} title="Grid view" aria-label="Grid view">▦</button><button aria-pressed={view === "list"} onClick={() => setView("list")} title="List view" aria-label="List view">☰</button></div>
                         </div>
                     </div>

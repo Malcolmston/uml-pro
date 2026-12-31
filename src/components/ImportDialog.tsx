@@ -10,7 +10,7 @@ import { CodeEditor } from "./CodeEditor";
 import { Dialog } from "./Dialog";
 import { Field } from "./Field";
 import { Button } from "./ui/button";
-import { NativeSelect } from "./ui/native-select";
+import { Choice } from "./ui/select";
 
 type Props = { diagram: Diagram; onImport: (diagram: Diagram) => void; onClose: () => void };
 
@@ -57,9 +57,9 @@ export function ImportDialog({ diagram, onImport, onClose }: Props) {
             <div className="mb-3 flex items-end gap-3">
                 <div className="flex-1">
                     <Field label="Language of the pasted code">
-                        <NativeSelect value={language} onChange={(e) => setLanguage(e.target.value as LanguageId)}>
+                        <Choice value={language} onValueChange={selected=> setLanguage(selected as LanguageId)}>
                             {LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-                        </NativeSelect>
+                        </Choice>
                     </Field>
                 </div>
                 <Button variant="outline" disabled={busy} onClick={() => picker.current!.click()}>

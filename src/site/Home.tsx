@@ -48,7 +48,7 @@ export function Home() {
                     <div className="code-copy"><h2>From diagram to source.</h2><p>Switch between languages to see the same class in code. Use the editor to generate implementation scaffolding from your own models.</p><LinkButton href="/editor?demo" outline>Try code generation</LinkButton></div>
                     <div className="code-preview"><CodeSample /></div>
                 </section>
-                <section id="pricing" className="site-section"><div className="section-heading"><div><h2>AI plans</h2><p>Choose monthly AI usage credits. No automatic overages.</p></div></div><PricingCards /></section>
+                <section id="pricing" className="site-section public-plans"><div className="section-heading"><div><h2>Choose your plan</h2><p>Every plan includes the UML workspace. Choose how much AI credit you need each month.</p></div></div><PricingCards /></section>
                 <section className="site-section"><div className="landing-cta"><div><h2>Start with a blank canvas.</h2><p>Sign in to create your own workspace or try the public demo.</p></div><LinkButton href="/signup">Create account →</LinkButton></div></section>
             </main>
         </Page>
