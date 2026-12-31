@@ -43,10 +43,11 @@ const freeName = (diagram: Diagram) => {
 export function App() {
     const userId = useAccountId();
     const name = isDemo ? "Demo" : projectName(userId!, projectId);
-    const { diagram, offsets, setOffsets, change, replace, undo, redo, canUndo, canRedo } = useDiagram(isDemo ? "uml-pro:demo" : keyOf(userId!, projectId), isDemo ? demo : BLANK);
+    const { diagram, offsets, setOffsets, change, replace, undo, redo, canUndo, canRedo, storageStatus } = useDiagram(isDemo ? "uml-pro:demo" : keyOf(userId!, projectId), isDemo ? demo : BLANK);
     const [open, setOpen] = useState<Open | null>(null);
     const [link, setLink] = useState<{ type: Relation; from?: string } | null>(null);
     const [isAsking, setIsAsking] = useState(false);
+    const [showTools, setShowTools] = useState(() => matchMedia("(min-width: 768px)").matches);
     const close = () => setOpen(null);
     const save: typeof change = (...edit) => { change(...edit); close(); };
     // the class picked first can be deleted before the second is picked
@@ -54,7 +55,7 @@ export function App() {
 
     // a project is on the dashboard from its first change
     const opened = useRef(diagram);
-    useEffect(() => { document.title = `${name} | UML Pro`; }, []);
+    useEffect(() => { document.title = `${name} | UML Pro`; }, [name]);
     useEffect(() => {
         if (!isDemo && diagram !== opened.current) touchProject(userId!, projectId);
     }, [diagram]);
@@ -83,8 +84,16 @@ export function App() {
     const tool = RELATION_TOOLS.find((t) => t.type === link?.type);
 
     return (
-        <div className="flex h-screen">
-            <Toolbar project={name} connecting={link?.type} canUndo={canUndo} canRedo={canRedo} hasClasses={diagram.nodes.length > 0} isEmpty={isEmpty}
+        <div className="editor-shell">
+            <header className="editor-topbar">
+                <div className="editor-identity"><a href="/dashboard" aria-label="Back to workspace" className="editor-logo">U<span>.</span></a><span className="editor-divider" aria-hidden="true">/</span><div className="editor-title"><h1>{name}</h1><p>{isDemo ? "Demo workspace" : storageStatus === "error" ? "Changes could not be saved" : storageStatus === "saved" ? "Saved on this device" : "Saving…"}</p></div></div>
+                <div className="editor-actions">
+                    <Button variant="outline" size="sm" aria-expanded={showTools} aria-controls="editor-tools" onClick={() => setShowTools(v => !v)}>{showTools ? "Hide tools" : "Tools"}</Button>
+                    {isDemo ? <a href="/signin" className="editor-signin">Sign in</a> : <Button size="sm" onClick={() => setIsAsking(v => !v)} aria-expanded={isAsking}><FontAwesomeIcon icon={faSparkles} /> Assistant</Button>}
+                </div>
+            </header>
+            <div className="editor-body">
+            {showTools && <Toolbar project={name} connecting={link?.type} canUndo={canUndo} canRedo={canRedo} hasClasses={diagram.nodes.length > 0} isEmpty={isEmpty}
                 onAdd={add}
                 onConnect={(type) => setLink((l) => (l?.type === type ? null : { type }))}
                 onGroup={(kind) => setOpen({ view: "group", group: { kind } })}
@@ -92,25 +101,23 @@ export function App() {
                 onImport={() => setOpen({ view: "import" })}
                 onCode={() => setOpen({ view: "code", nodes: diagram.nodes })}
                 onUndo={undo} onRedo={redo}
-                onNew={() => change(() => BLANK)} />
+                onNew={() => { if (window.confirm("Clear this diagram? You can undo this action.")) change(() => BLANK); }} /> }
 
-            <main className="relative flex min-w-0 flex-1 flex-col">
-                <div className="min-h-0 flex-1 overflow-auto p-4 diagram-grid">
+            <main className="editor-main">
+                <div className="editor-canvas min-h-0 flex-1 overflow-auto p-4 diagram-grid">
                     <UmlDiagram diagram={diagram} offsets={offsets} setOffsets={setOffsets} change={change}
                         onView={(view, nodes) => setOpen({ view, nodes })}
                         onEditGroup={(group) => setOpen({ view: "group", group })}
                         onEditNote={(note) => setOpen({ view: "note", note })}
                         onPick={link ? pick : undefined} picked={from} />
                 </div>
-                {!isAsking && !isDemo && (
-                    <Button onClick={() => setIsAsking(true)} className="absolute right-6 top-4 bg-violet-600 shadow-md hover:bg-violet-700">
-                        <FontAwesomeIcon icon={faSparkles} /> AI
-                    </Button>
-                )}
+
                 {isEmpty && (
-                    <p className="pointer-events-none absolute inset-0 grid place-items-center text-muted-foreground">
-                        Add a class from the left, or import some code.
-                    </p>
+                    <div className="editor-empty">
+                        <div aria-hidden="true" className="editor-empty-symbol">◇</div>
+                        <h2>Start your diagram</h2><p>Add a class or import existing source code.</p>
+                        <div><Button onClick={() => add("class")}>Add class</Button><Button variant="outline" onClick={() => setOpen({ view: "import" })}>Import code</Button></div>
+                    </div>
                 )}
                 {tool && (
                     <div role="status" className="flex items-center justify-center gap-3 border-t bg-background px-3 py-1.5 text-sm">
@@ -118,8 +125,10 @@ export function App() {
                         <Button size="sm" variant="outline" onClick={() => setLink(null)}>Cancel</Button>
                     </div>
                 )}
+                <footer className="editor-status"><span>{diagram.nodes.length} {diagram.nodes.length === 1 ? "class" : "classes"} · {diagram.links.length} {diagram.links.length === 1 ? "connection" : "connections"}</span><span>{isDemo ? "Demo" : "Local project"}</span></footer>
             </main>
-            <AssistantPanel saved={{ diagram, offsets }} isOpen={isAsking} onChange={replace} onClose={() => setIsAsking(false)} />
+            {!isDemo && <AssistantPanel saved={{ diagram, offsets }} isOpen={isAsking} onChange={replace} onClose={() => setIsAsking(false)} />}
+            </div>
 
             {open?.view === "edit" && (
                 <ClassDialog node={open.nodes[0]!} isNew={!!open.isNew} diagram={diagram} onClose={close}

@@ -16,15 +16,18 @@ const push = ({ past, now }: History, next: Saved, gesture?: object): History =>
 export function useDiagram(key: string, initial: Diagram) {
     const [history, setHistory] = useState<History>(() => ({ past: [], now: load(key) ?? { diagram: initial, offsets: {} }, future: [] }));
     const { now, past, future } = history;
+    const [storageStatus, setStorageStatus] = useState<"saving" | "saved" | "error">("saving");
 
     useEffect(() => {
         try {
             localStorage.setItem(key, JSON.stringify(now));
-        } catch { /* storage is full or turned off; the diagram still works */ }
+            setStorageStatus("saved");
+        } catch { setStorageStatus("error"); }
     }, [key, now]);
 
     return {
         ...now,
+        storageStatus,
         canUndo: past.length > 0,
         canRedo: future.length > 0,
         // "renamed" is a class whose name the edit changes

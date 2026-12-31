@@ -63,8 +63,8 @@ export function AssistantPanel({ saved, isOpen, onChange, onClose }: Props) {
 
     return (
         <aside aria-label="AI assistant" hidden={!isOpen}
-            className="fixed inset-0 z-20 flex flex-col bg-background sm:static sm:w-96 sm:shrink-0 sm:border-l [&[hidden]]:hidden">
-            <header className="flex items-center gap-2 border-b px-3 py-2">
+            className="editor-assistant flex flex-col bg-background [&[hidden]]:hidden">
+            <header className="flex items-center gap-2 border-b px-4 py-3">
                 <FontAwesomeIcon icon={faSparkles} className="text-violet-600" />
                 <h2 className="mr-auto font-semibold">AI assistant</h2>
                 <Button size="icon-sm" variant="ghost" aria-label="Clear chat" title="Clear chat" disabled={!messages.length}

@@ -3,13 +3,13 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ReactNode } from "react";
 import { NOTE_STYLE } from "@/lib/notes";
-import { APP_ICON, CODE_ICON, KIND_TOOLS, RELATION_TOOLS } from "@/lib/tools";
+import { CODE_ICON, KIND_TOOLS, RELATION_TOOLS } from "@/lib/tools";
 import type { Kind, Relation, UmlNote } from "@/lib/uml";
 
 type ToolProps = { icon: IconDefinition; color: string; label: string; onClick: () => void; active?: boolean; disabled?: boolean };
 const Tool = ({ icon, color, label, onClick, active, disabled }: ToolProps) => (
     <button type="button" onClick={onClick} disabled={disabled} aria-pressed={active}
-        className="flex w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+        className="editor-tool">
         <span className="grid size-6 shrink-0 place-items-center rounded-md text-[13px] text-white" style={{ background: color }}>
             <FontAwesomeIcon icon={icon} />
         </span>
@@ -19,7 +19,7 @@ const Tool = ({ icon, color, label, onClick, active, disabled }: ToolProps) => (
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
     <section aria-label={title}>
-        <h2 className="px-2 pb-0.5 text-xs font-medium text-muted-foreground">{title}</h2>
+        <h2 className="editor-tool-heading">{title}</h2>
         {children}
     </section>
 );
@@ -44,11 +44,8 @@ type Props = {
 
 export function Toolbar(p: Props) {
     return (
-        <nav aria-label="Tools" className="flex w-44 shrink-0 flex-col gap-3 overflow-y-auto border-r bg-background p-2">
-            <h1 className="font-semibold">
-                <a href="/dashboard" aria-label="UML Pro dashboard" className="flex items-center gap-2.5 rounded-md px-2 py-1 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"><FontAwesomeIcon icon={APP_ICON} fixedWidth className="text-blue-600" /> UML Pro</a>
-                <span className="block truncate px-2 text-sm font-normal text-muted-foreground" title={p.project}>{p.project}</span>
-            </h1>
+        <nav id="editor-tools" aria-label="Tools" className="editor-tools">
+            <h2 className="editor-tools-title">Diagram tools</h2>
             <Section title="Add">
                 {KIND_TOOLS.map((t) => <Tool key={t.kind} icon={t.icon} color={t.color} label={t.label} onClick={() => p.onAdd(t.kind)} />)}
             </Section>
@@ -74,7 +71,7 @@ export function Toolbar(p: Props) {
             <Section title="Diagram">
                 <Tool icon={faRotateLeft} color="#475569" label="Undo" onClick={p.onUndo} disabled={!p.canUndo} />
                 <Tool icon={faRotateRight} color="#475569" label="Redo" onClick={p.onRedo} disabled={!p.canRedo} />
-                <Tool icon={faFile} color="#16A34A" label="New" onClick={p.onNew} disabled={p.isEmpty} />
+                <Tool icon={faFile} color="#16A34A" label="Clear canvas" onClick={p.onNew} disabled={p.isEmpty} />
             </Section>
         </nav>
     );
