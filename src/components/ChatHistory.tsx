@@ -117,6 +117,7 @@ export function ChatHistory({ projectId, active, onBack, onNew, onOpen, onDelete
                                 <button
                                     className="min-w-0 flex-1 text-left"
                                     disabled={busy}
+                                    data-action="open chat"
                                     onClick={() => void run(item.id)}
                                 >
                                     <span className="line-clamp-2 break-words text-sm font-medium">{item.title}</span>
@@ -134,6 +135,7 @@ export function ChatHistory({ projectId, active, onBack, onNew, onOpen, onDelete
                                     size="icon-sm"
                                     variant="ghost"
                                     disabled={busy}
+                                    data-action="delete chat"
                                     aria-label={"Delete chat " + item.title}
                                     onClick={() => setRemoving(item.id)}
                                 >

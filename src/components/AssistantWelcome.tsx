@@ -1,4 +1,10 @@
-import { faCalendarDays, faCartShopping, faComments } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
+import type { ChatSummary } from "@/assistant/history";
+import {
+    faClockRotateLeft,
+    faCalendarDays,
+    faCartShopping,
+    faComments,
+} from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { QUICK_ACTIONS } from "@/assistant/actions";
 
@@ -56,10 +62,16 @@ function DiagramMark() {
 
 export function AssistantWelcome({
     hasClasses,
+    recent,
+    onRecent,
+    opening,
     send,
     disabled,
 }: {
     hasClasses: boolean;
+    recent?: ChatSummary;
+    onRecent: (id: string) => void;
+    opening: boolean;
     send: (text: string, label?: string) => void;
     disabled: boolean;
 }) {
@@ -67,7 +79,7 @@ export function AssistantWelcome({
     return (
         <div className="assistant-welcome my-auto mx-auto grid w-full max-w-md shrink-0 gap-4 py-1">
             <div className="text-center">
-                <DiagramMark />
+                {!recent && <DiagramMark />}
                 <h3 className="mt-2 text-[22px] leading-7 font-semibold tracking-tight">
                     {hasClasses ? "What should we change?" : "What should we build?"}
                 </h3>
@@ -77,6 +89,23 @@ export function AssistantWelcome({
                         : "Describe a system or try an example. You can preview the diagram before applying it."}
                 </p>
             </div>
+            {recent && (
+                <button
+                    type="button"
+                    data-action="open chat"
+                    disabled={opening}
+                    onClick={() => onRecent(recent.id)}
+                    className="flex min-w-0 items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-left text-sm hover:border-violet-400"
+                >
+                    <FontAwesomeIcon className="text-violet-700" icon={faClockRotateLeft} />
+                    <span className="min-w-0">
+                        <strong className="text-xs font-medium text-violet-800">
+                            {opening ? "Opening…" : "Continue last chat"}
+                        </strong>
+                        <span className="block truncate">{recent.title}</span>
+                    </span>
+                </button>
+            )}
             <div
                 role="group"
                 aria-label={hasClasses ? "Quick actions" : "Example diagrams"}
@@ -87,6 +116,7 @@ export function AssistantWelcome({
                         key={a.label}
                         type="button"
                         disabled={disabled}
+                        data-action={hasClasses ? "quick action" : "example"}
                         title={a.prompt}
                         onClick={() => send(a.prompt, hasClasses ? a.label : "Build a diagram · " + a.label)}
                         className="group flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 text-left text-[13px] font-medium shadow-xs transition-colors hover:border-violet-300 hover:bg-violet-50 focus-visible:ring-2 focus-visible:ring-violet-500 disabled:opacity-60"

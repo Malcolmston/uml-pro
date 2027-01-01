@@ -44,7 +44,7 @@ export const projectCommand=z.discriminatedUnion("action",[
 ]);
 export type ProjectCommand=z.infer<typeof projectCommand>;
 export type Role="owner"|"editor"|"viewer";
-export type CloudProject={id:string;clientId?:string;name:string;description:string;updated:number;revision:number;role:Role;classes:number;errors:number;published?:boolean;listed?:boolean;bytes?:number;source?:ForkSource|null};
+export type CloudProject={id:string;clientId?:string;name:string;description:string;updated:number;revision:number;role:Role;classes:number;errors:number;published?:boolean;listed?:boolean;bytes?:number;thumbnail?:Pick<GalleryItem,"preview"|"edges">;source?:ForkSource|null};
 export type ProjectDocument=CloudProject&{snapshot:Saved};
 export type Version={revision:number;name:string;createdAt:string};
 export type Collaborator={username:string;role:"viewer"|"editor"};

@@ -1,5 +1,13 @@
 import { Choice } from "@/components/ui/select";
-import { faMagnifyingGlass, faPlus } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
+import {
+    faMagnifyingGlass,
+    faPlus,
+    faSparkles,
+    faStar,
+    faLayerGroup,
+    faImages,
+    faCreditCard,
+} from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useAccountId } from "@/accounts/RequireSession";
 import { useEffect, useState } from "react";
@@ -15,6 +23,7 @@ import { Page } from "./Page";
 import { ProjectCard } from "./ProjectCard";
 import { ProjectDialog } from "./ProjectDialog";
 
+const wantsAI = new URLSearchParams(location.search).has("assistant");
 const wantsNew = new URLSearchParams(location.search).has("new");
 const matches = (project: Project, search: string) =>
     `${project.name} ${project.description}`.toLowerCase().includes(search.trim().toLowerCase());
@@ -29,7 +38,9 @@ export function Dashboard() {
     const [search, setSearch] = useState("");
     const [sort, setSort] = useState<"recent" | "name">("recent");
     const [view, setView] = useState<"grid" | "list">("grid");
-    const [dialog, setDialog] = useState<{ project?: CloudProject } | null>(wantsNew ? {} : null);
+    const [dialog, setDialog] = useState<{ project?: CloudProject; assistant?: boolean } | null>(
+        wantsNew ? { assistant: wantsAI } : null,
+    );
     const [manage, setManage] = useState<CloudProject | null>(null);
     const [deleted, setDeleted] = useState<CloudProject | null>(null);
     const [error, setError] = useState("");
@@ -89,7 +100,7 @@ export function Dashboard() {
         setDialog(null);
         history.replaceState(null, "", location.pathname);
     };
-    const save = (project: Project, listed: boolean) =>
+    const save = (project: Project, listed: boolean, assistant = false) =>
         void run(async () => {
             if (dialog?.project) {
                 await projectAction({
@@ -103,7 +114,7 @@ export function Dashboard() {
             } else {
                 const created = await createCloud(project.name, project.description, blankSnapshot, project.id, listed);
                 closeDialog();
-                location.href = "/editor?project=" + created.id;
+                location.href = "/editor?project=" + created.id + (assistant ? "&assistant=build" : "");
             }
         });
     const copy = (p: CloudProject) =>
@@ -146,51 +157,52 @@ export function Dashboard() {
                 tabs={[
                     ["Workspace", "/dashboard"],
                     ["Gallery", "/gallery"],
-                    ["Account", "/account"],
                 ]}
             />
             <main className="workspace-layout">
                 <aside className="workspace-sidebar" aria-label="Workspace navigation">
                     <p>WORKSPACE</p>
                     <a href="/dashboard" aria-current="page" className="workspace-active">
-                        <span aria-hidden="true">▦</span> My projects{" "}
+                        <FontAwesomeIcon icon={faLayerGroup} /> My projects{" "}
                         <span className="workspace-count">{projects.length}</span>
                     </a>
                     <a href="/account#billing">
-                        <span aria-hidden="true">◉</span> AI plans &amp; credits
+                        <FontAwesomeIcon icon={faCreditCard} /> AI plans &amp; credits
                     </a>
-                    <button
-                        className="site-button site-button-outline mt-4 w-full"
-                        onClick={() => {
-                            setError("");
-                            setDialog({});
-                        }}
-                    >
-                        <FontAwesomeIcon icon={faPlus} /> New project
-                    </button>
                     <a href="/gallery?starred">
-                        <span aria-hidden="true">★</span> Starred projects
+                        <FontAwesomeIcon icon={faStar} /> Starred projects
                     </a>
                     <a href="/gallery">
-                        <span aria-hidden="true">◇</span> Public gallery
+                        <FontAwesomeIcon icon={faImages} /> Public gallery
                     </a>
                 </aside>
                 <section className="workspace-main" aria-labelledby="workspace-title">
                     <div className="workspace-heading">
                         <div>
                             <h1 id="workspace-title">My projects</h1>
-                            <p>Manage your diagrams and software models.</p>
+                            <p>Open a diagram or continue with its AI assistant.</p>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setError("");
-                                setDialog({});
-                            }}
-                            className="site-button site-button-primary"
-                        >
-                            <FontAwesomeIcon icon={faPlus} /> New project
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button
+                                className="site-button site-button-primary"
+                                onClick={() => {
+                                    setError("");
+                                    setDialog({ assistant: true });
+                                }}
+                            >
+                                <FontAwesomeIcon icon={faSparkles} /> Build with AI
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setError("");
+                                    setDialog({});
+                                }}
+                                className="site-button site-button-outline"
+                            >
+                                <FontAwesomeIcon icon={faPlus} /> New project
+                            </button>
+                        </div>
                     </div>
                     {usage && <StorageMeter usage={usage} />}
                     <div className="workspace-filters">
@@ -263,10 +275,7 @@ export function Dashboard() {
                                 ◇
                             </div>
                             <h2>Create your first project</h2>
-                            <p>
-                                Start with a blank diagram, then add classes, connect relationships or import existing
-                                source code.
-                            </p>
+                            <p>Build with the assistant, import code or add your first class by hand.</p>
                             <button
                                 className="site-button site-button-primary"
                                 onClick={() => {
@@ -321,6 +330,7 @@ export function Dashboard() {
             {dialog && (
                 <ProjectDialog
                     project={dialog.project}
+                    assistant={dialog.assistant}
                     busy={busy}
                     problem={error}
                     usage={usage}

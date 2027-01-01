@@ -1,9 +1,10 @@
+import {bindAction} from "../observability/account";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { pool, verifiedSession } from "../accounts/server";
 import { checkCapacity, LimitError } from "./limits";
 import { documentBytes, lockOwner, storedBytes, workspaceUsage } from "./quota";
-import { forkSource, galleryPage, galleryProject } from "./gallery";
+import { previewFields,previewEdges,forkSource, galleryPage, galleryProject } from "./gallery";
 import { listChats, readChat } from "../assistant/history-store";
 import { transaction } from "../billing/store";
 import {
@@ -267,6 +268,7 @@ export async function projects(req: Request) {
             }
             if (!parsed.success) return fail("Invalid project request.", 400);
             const c = parsed.data;
+            bindAction(req.headers,c.action);
             if (c.action === "publicRead") {
                 const p = (
                     await pool.query<Row>(
@@ -320,7 +322,7 @@ export async function projects(req: Request) {
             if (!Number.isSafeInteger(offset) || offset < 0) return fail("Invalid page.", 400);
             const list = (
                 await pool.query(
-                    `SELECT p.id,p.client_id,p.owner_id,p.name,p.description,p.revision,p.updated_at,p.listed,${forkSource} AS source,` +
+                    `SELECT p.id,p.client_id,p.owner_id,p.name,p.description,p.revision,p.updated_at,p.listed,${forkSource} AS source,${previewFields},` +
                         storedBytes +
                         " AS bytes,(p.public_hash IS NOT NULL) AS published,CASE WHEN p.owner_id=$1 THEN 'owner' ELSE m.role END AS role,jsonb_array_length(p.snapshot->'diagram'->'nodes') AS classes,(SELECT count(*) FROM jsonb_array_elements(COALESCE(p.snapshot->'diagram'->'notes','[]'::jsonb)) n WHERE n->>'kind'='error')::int AS errors FROM uml_project p LEFT JOIN uml_project_member m ON m.project_id=p.id AND m.user_id=$1 WHERE (p.owner_id=$1 OR m.user_id=$1) AND p.deleted_at IS NULL ORDER BY p.updated_at DESC,p.id LIMIT 201 OFFSET $2",
                     [s.user.id, offset],
@@ -333,6 +335,7 @@ export async function projects(req: Request) {
                     id: p.id,
                     listed: p.listed,
                     source: p.source,
+                    thumbnail:{preview:p.preview,edges:previewEdges(p.preview,p.links)},
                     bytes: Number(p.bytes),
                     ...(p.role === "owner" ? { clientId: p.client_id, published: p.published } : {}),
                     name: p.name,

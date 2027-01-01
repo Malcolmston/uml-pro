@@ -1,5 +1,6 @@
 import { cp, rm } from "node:fs/promises";
 import path from "node:path";
+import { policyHeaders } from "./src/observability/security";
 import { sentryArtifacts } from "./sentry-artifacts";
 
 const out = ".vercel/output";
@@ -9,16 +10,24 @@ await cp("dist", `${out}/static`, {
   recursive: true,
   filter: (file) => !file.endsWith(".map") && !protectedPages.some((page) => path.basename(file) === page + ".html"),
 });
+const origin = process.env.APP_ORIGIN || (process.env.VERCEL_ENV === "production" ? "https://www.umlpro.app" :
+    process.env.VERCEL_GIT_COMMIT_REF === "development" ? "https://dev.umlpro.app" :
+    process.env.VERCEL_URL ? "https://" + process.env.VERCEL_URL : "http://localhost:3000");
+const headers = policyHeaders(origin);
 await Bun.write(`${out}/config.json`, JSON.stringify({
   version: 3,
   routes: [
+    ...(Object.keys(headers).length ? [{
+        src: "^/(?:index|signin|signup|gallery|share|dashboard|editor|account)?(?:\\.html|/)?$",
+        headers, continue: true,
+    }] : []),
     ...protectedPages.map((page) => ({ src: `^/${page}(?:\\.html|/)$`, dest: `/${page}` })),
     { handle: "filesystem" }, { src: "^/api/billing/webhook$", dest: "/api/billing" }, { src: "^/api/auth/.*$", dest: "/api/auth" },
   ],
   overrides: Object.fromEntries(["signin", "signup", "share", "gallery"].map((page) => [`${page}.html`, { path: page }])),
 }));
 
-const functions: Record<string, string> = { "api/projects": "src/projects/route.ts", "api/chat": "src/assistant/vercel.ts", "api/billing": "src/billing/route.ts", "api/auth": "src/accounts/vercel.ts", "api/account/usage": "src/accounts/usage.ts" };
+const functions: Record<string, string> = { "api/security/csp": "src/observability/security.ts", "api/projects": "src/projects/route.ts", "api/chat": "src/assistant/vercel.ts", "api/billing": "src/billing/route.ts", "api/auth": "src/accounts/vercel.ts", "api/account/usage": "src/accounts/usage.ts" };
 for (const page of protectedPages) {
   const entry = `${out}/${page}-entry.ts`;
   const html = await Bun.file(`dist/${page}.html`).text();

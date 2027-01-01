@@ -10,16 +10,17 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faLock, faGlobe } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 
 type Props = {
+    assistant?: boolean;
     project?: Project;
     fork?: { name: string; description: string };
     usage?: WorkspaceUsage;
     busy: boolean;
     problem: string;
-    onSave: (project: Project, listed: boolean) => void;
+    onSave: (project: Project, listed: boolean, assistant?: boolean) => void;
     onClose: () => void;
 };
 
-export function ProjectDialog({ project, fork, usage, busy, problem, onSave, onClose }: Props) {
+export function ProjectDialog({ project, fork, usage, busy, problem, onSave, onClose, assistant }: Props) {
     const [draft] = useState(
         () =>
             project ??
@@ -45,11 +46,20 @@ export function ProjectDialog({ project, fork, usage, busy, problem, onSave, onC
         e.preventDefault();
         if (!name.trim()) return setError("Give the project a name.");
         if (busy || (full && !listed)) return;
-        onSave({ ...draft, name: name.trim(), description: description.trim() }, listed);
+        onSave({ ...draft, name: name.trim(), description: description.trim() }, listed, assistant);
     };
     return (
-        <Dialog title={project ? "Edit project" : fork ? "Fork project" : "New project"} onClose={onClose}>
+        <Dialog
+            title={project ? "Edit project" : fork ? "Fork project" : assistant ? "Build with AI" : "New project"}
+            onClose={onClose}
+        >
             <form onSubmit={save} className="grid gap-4">
+                {assistant && (
+                    <p className="rounded-xl bg-violet-50 px-4 py-3 text-sm text-violet-950">
+                        The editor will open with your description ready to edit. Nothing is sent to AI until you press
+                        Send.
+                    </p>
+                )}
                 {fork && (
                     <p className="text-sm text-slate-600">
                         Create an independent copy of <strong>{fork.name}</strong> in your workspace. Changes to your
@@ -72,7 +82,7 @@ export function ProjectDialog({ project, fork, usage, busy, problem, onSave, onC
                         className="min-h-20 max-h-[40dvh] resize-none leading-5 [overflow-wrap:anywhere]"
                         value={description}
                         maxLength={200}
-                        placeholder="Optional"
+                        placeholder={assistant ? "Describe the system, its classes and how they connect…" : "Optional"}
                         onChange={(e) => setDescription(e.target.value)}
                     />
                 </Field>
@@ -133,9 +143,13 @@ export function ProjectDialog({ project, fork, usage, busy, problem, onSave, onC
                               ? listed
                                   ? "Create public fork"
                                   : "Create private fork"
-                              : listed
-                                ? "Create public project"
-                                : "Create project"}
+                              : assistant
+                                ? listed
+                                    ? "Create public project & open AI"
+                                    : "Create & open AI"
+                                : listed
+                                  ? "Create public project"
+                                  : "Create project"}
                     </Button>
                 </div>
             </form>

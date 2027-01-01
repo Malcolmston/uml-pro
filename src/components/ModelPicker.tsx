@@ -53,6 +53,7 @@ export function ModelPicker({
             {!open && (
                 <button
                     type="button"
+                    data-action="choose model"
                     aria-label={`Choose AI model, ${model?.name ?? "none available"}`}
                     aria-expanded={open}
                     className="inline-flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold hover:bg-violet-50"
@@ -106,6 +107,7 @@ export function ModelPicker({
                                     .sort((a, b) => b.name.localeCompare(a.name, "en", { numeric: true }))
                                     .map((item) => (
                                         <button
+                                            data-action="select model"
                                             key={item.id}
                                             type="button"
                                             aria-pressed={item.id === model?.id}

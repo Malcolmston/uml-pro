@@ -1,3 +1,4 @@
+import { fingerprint } from "../assistant/history";
 import {useEffect,useState} from "react";
 import {App} from "../App";
 import {DiagramPicture} from "../components/DiagramPicture";
@@ -14,7 +15,18 @@ export function ProjectGate(){
   if(!id){location.replace("/dashboard");return;}
   const old=listProjects(user).find(p=>p.id===id);
   const open=old?createCloud(old.name.slice(0,80),old.description.slice(0,200),openProject(user,id)??blankSnapshot,id).then(p=>{if(active)history.replaceState(null,"","/editor?project="+p.id);return p;}):getCloud(id);
-  open.then(p=>{if(active){setDoc(p);try{const prior=JSON.parse(localStorage.getItem(keyOf(user,p.id)+":draft")??"null");if(prior?.snapshot)setDraft(prior.snapshot);}catch{}}}).catch(e=>{if(active)setError(e.message||"Unable to load project.");});
+  open.then(async p=>{
+    if(!active)return;
+    const key=keyOf(user,p.id)+":draft";
+    let prior;
+    try{prior=JSON.parse(localStorage.getItem(key)??"null")?.snapshot;}catch{}
+    if(prior){
+      const identical=await Promise.all([fingerprint(prior),fingerprint(p.snapshot)]).then(([a,b])=>a===b,()=>false);
+      if(!active)return;
+      if(!identical)setDraft(prior);
+    }
+    setDoc(p);
+  }).catch(e=>{if(active)setError(e.message||"Unable to load project.");});
   return()=>{active=false;};
  },[id,user]);
  if(error)return <main className="grid min-h-screen place-content-center gap-3 p-6"><h1 className="text-xl font-semibold">Project unavailable</h1><p>{error}</p><a className="underline" href="/dashboard">Back to workspace</a></main>;

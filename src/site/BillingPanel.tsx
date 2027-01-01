@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EmbeddedCheckoutPanel, type CheckoutDetails } from "./EmbeddedCheckoutPanel";
 import { allowance, changeQuote, PLANS, usd, type BillingStatus, type Plan, type ChangeQuote } from "@/billing/plans";
 import "./plans.css";
+import { accountPlan } from "../observability/interaction";
 
 const dollars = (n: Plan) => "$" + n.toLocaleString("en-US");
 const tier = (n: Plan) => (n === 0 ? "Free" : n === 20 ? "Plus" : "Pro");
@@ -114,6 +115,7 @@ export function PricingCards({ billing, onChoose, pending, initial }: CardsProps
                                     {proOptions.map((n) => (
                                         <button
                                             key={n}
+                                            data-action="choose plan"
                                             type="button"
                                             disabled={pending}
                                             aria-pressed={plan === n}
@@ -131,6 +133,7 @@ export function PricingCards({ billing, onChoose, pending, initial }: CardsProps
                             <button
                                 type="button"
                                 className="plan-action"
+                                data-action={plan ? "choose plan" : "manage subscription"}
                                 onClick={() => onChoose(plan)}
                                 disabled={
                                     pending ||
@@ -267,6 +270,7 @@ function PlanReview({
 }
 export function BillingPanel() {
     const [billing, setBilling] = useState<BillingStatus>();
+    useEffect(() => { if (billing) accountPlan(billing.plan); }, [billing?.plan]);
     const [usage,setUsage]=useState<WorkspaceUsage>();
     useEffect(()=>{
         let active=true;

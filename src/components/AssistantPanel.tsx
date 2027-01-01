@@ -1,3 +1,5 @@
+import { accountPlan, track } from "@/observability/interaction";
+import { useAccountId } from "@/accounts/RequireSession";
 import { useChat } from "@ai-sdk/react";
 import {
     faSparkles,
@@ -6,11 +8,13 @@ import {
     faXmark,
     faExpand,
     faCompress,
+    faArrowDown,
 } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { DiagramTransport } from "@/assistant/transport";
 import { useEffect, useRef, useState } from "react";
-import { fingerprint, restoreChat, type ChatIdentity } from "@/assistant/history";
+import { fingerprint, restoreChat, type ChatIdentity, type ChatSummary, type SavedTurn } from "@/assistant/history";
+import { chatList, chatTurns } from "@/projects/client";
 import { ChatHistory } from "./ChatHistory";
 import { AssistantWelcome } from "./AssistantWelcome";
 import { contextOf } from "@/assistant/context";
@@ -26,13 +30,40 @@ import { ModelPicker } from "./ModelPicker";
 import { Switch } from "./ui/switch";
 import { Button } from "./ui/button";
 
-type Props = { projectId: string; saved: Saved; isOpen: boolean; onClose: () => void; onApply: (next: Saved) => void };
+type Props = {
+    projectId: string;
+    saved: Saved;
+    isOpen: boolean;
+    onClose: () => void;
+    onApply: (next: Saved) => Saved;
+    seed?: { text: string };
+    onSeedUsed: () => void;
+    onLocate: (id: string) => void;
+    onWorking: (busy: boolean) => void;
+    onUndo: () => void;
+};
 
 export function AssistantPanel(props: Props) {
     const [expanded, setExpanded] = useState(false);
     const [extras, setExtras] = useState(false);
     const [billing, setBilling] = useState<BillingStatus>();
-    const [chosen, setChosen] = useState("");
+    const user = useAccountId();
+    const preference = "uml-pro:account:" + user + ":assistant-model";
+    const [chosen, choose] = useState(() => {
+        try {
+            return user ? (localStorage.getItem(preference) ?? "") : "";
+        } catch {
+            return "";
+        }
+    });
+    function setChosen(id: string) {
+        choose(id);
+        try {
+            if (user) localStorage.setItem(preference, id);
+        } catch {
+            /* Session-only preference. */
+        }
+    }
     const [failed, setFailed] = useState(false);
     const request = useRef(0);
     const refresh = async () => {
@@ -42,7 +73,10 @@ export function AssistantPanel(props: Props) {
             const r = await fetch("/api/billing", { cache: "no-store" });
             if (!r.ok) throw Error();
             const info: BillingStatus = await r.json();
-            if (id === request.current) setBilling(info);
+            if (id === request.current) {
+                setBilling(info);
+                accountPlan(info.plan);
+            }
         } catch {
             if (id === request.current) {
                 setFailed(true);
@@ -95,6 +129,11 @@ type ChatProps = Props & {
 };
 function Conversation({
     projectId,
+    seed,
+    onSeedUsed,
+    onWorking,
+    onUndo,
+    onLocate,
     scope,
     saved,
     isOpen,
@@ -130,6 +169,7 @@ function Conversation({
             new DiagramTransport({
                 api: "/api/chat",
                 prepareSendMessagesRequest: async ({ messages, body }) => {
+                    track(body?.resume ? "assistant.continue" : "assistant.request");
                     if (!body?.resume) {
                         base.current = latest.current.saved;
                         modelId.current = latest.current.model?.id;
@@ -160,28 +200,104 @@ function Conversation({
         onData: (part) => {
             if (part.type === "data-progress") setProgress(part.data);
         },
-        onFinish: () => {
+        onError: () => track("assistant.error"),
+        onFinish: ({ message, isAbort, isError }) => {
+            const proposal = message.parts.find(
+                (p) => p.type === "tool-propose_changes" && p.state === "input-available",
+            );
+            if (isAbort) track("assistant.stop");
+            else if (!isError) {
+                if (proposal?.type === "tool-propose_changes" && proposal.state === "input-available")
+                    track("assistant.proposal", { "changes.count": proposal.input.changes.length });
+                else
+                    track(
+                        message.parts.some((p) => p.type === "tool-ask_question")
+                            ? "assistant.question"
+                            : "assistant.answer",
+                    );
+            }
             setProgress("");
             void refresh();
         },
     });
-    const canSend = !readOnly && !!billing && billing.remaining > 0 && !!model;
+    const [recent, setRecent] = useState<ChatSummary>();
+    const [opening, setOpening] = useState(false);
+    const [typing, setTyping] = useState(false);
+    useEffect(() => {
+        if (!isOpen || messages.length || browsing || seed) return;
+        let live = true;
+        chatList(projectId)
+            .then((page) => {
+                if (live) setRecent(page.items[0]);
+            })
+            .catch(() => {
+                if (live) setRecent(undefined);
+            });
+        return () => {
+            live = false;
+        };
+    }, [isOpen, messages.length, browsing, projectId, seed]);
+    const canSend = !opening && !readOnly && !!billing && billing.remaining > 0 && !!model;
     const isBusy = status === "submitted" || status === "streaming";
     const classes = saved.diagram.nodes.filter((n) => !n.hiddenFromAI).map((n) => n.id);
     const log = useRef<HTMLDivElement>(null);
     const following = useRef(true);
+    const [away, setAway] = useState(false);
     useEffect(() => {
-        if (status === "submitted") following.current = true;
+        onWorking(isBusy);
+    }, [isBusy, onWorking]);
+    useEffect(() => {
+        if (!seed) return;
+        if (readOnly) newChat();
+        setBrowsing(false);
+        setPicking(false);
+    }, [seed]);
+    useEffect(() => {
+        if (status === "submitted") {
+            following.current = true;
+            setAway(false);
+        }
         if (isOpen && log.current && messages.length && following.current)
             log.current.scrollTop = log.current.scrollHeight;
     }, [messages, status, isOpen, progress, browsing]);
     const newChat = () => {
+        setAway(false);
+        following.current = true;
+        setTyping(false);
         setThread(crypto.randomUUID());
         setMessages([]);
         clearError();
         setReadOnly(false);
         setBrowsing(false);
     };
+    async function openThread(id: string, turns: SavedTurn[]) {
+        if (!turns.length) throw Error("Chat unavailable");
+
+        const snapshot = latest.current.saved;
+        const restored = restoreChat(turns, await fingerprint(scope), await fingerprint(snapshot));
+        base.current = snapshot;
+        following.current = true;
+        setReadOnly(restored.readOnly);
+        setThread(id);
+        clearError();
+        setMessages(restored.messages);
+        setBrowsing(false);
+
+        setAway(false);
+        setTyping(false);
+    }
+    async function openRecent(id: string) {
+        if (opening || isBusy) return;
+        setOpening(true);
+        try {
+            await openThread(id, await chatTurns(projectId, id));
+        } catch {
+            setRecent(undefined);
+            setBrowsing(true);
+        } finally {
+            setOpening(false);
+        }
+    }
     const send = (text: string, label?: string) => {
         if (canSend && !isBusy) void sendMessage({ text, metadata: { label } });
     };
@@ -194,22 +310,13 @@ function Conversation({
                     onBack={() => setBrowsing(false)}
                     onNew={newChat}
                     onDeleted={(id) => {
+                        if (id === recent?.id) setRecent(undefined);
                         if (id === thread) {
                             newChat();
                             setBrowsing(true);
                         }
                     }}
-                    onOpen={async (id, turns) => {
-                        const snapshot = latest.current.saved;
-                        const restored = restoreChat(turns, await fingerprint(scope), await fingerprint(snapshot));
-                        base.current = snapshot;
-                        following.current = true;
-                        setReadOnly(restored.readOnly);
-                        setThread(id);
-                        clearError();
-                        setMessages(restored.messages);
-                        setBrowsing(false);
-                    }}
+                    onOpen={openThread}
                 />
             )}
             <div
@@ -234,7 +341,7 @@ function Conversation({
                         variant="ghost"
                         aria-label="Chat history"
                         title="Chat history"
-                        disabled={isBusy}
+                        disabled={isBusy || opening}
                         onClick={() => setBrowsing(true)}
                     >
                         <FontAwesomeIcon icon={faClockRotateLeft} />
@@ -244,7 +351,7 @@ function Conversation({
                         variant="ghost"
                         aria-label="New chat"
                         title="New chat"
-                        disabled={isBusy}
+                        disabled={isBusy || opening}
                         onClick={newChat}
                     >
                         <FontAwesomeIcon icon={faPlus} />
@@ -267,13 +374,21 @@ function Conversation({
                     onScroll={(e) => {
                         const el = e.currentTarget;
                         following.current = el.scrollHeight - el.clientHeight - el.scrollTop < 70;
+                        setAway(!following.current);
                     }}
                     role="log"
                     aria-label="Chat"
                     className="assistant-log flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere]"
                 >
                     {!messages.length && (
-                        <AssistantWelcome hasClasses={classes.length > 0} disabled={!canSend || isBusy} send={send} />
+                        <AssistantWelcome
+                            hasClasses={classes.length > 0}
+                            disabled={!canSend || isBusy}
+                            send={send}
+                            recent={!typing ? recent : undefined}
+                            onRecent={openRecent}
+                            opening={opening}
+                        />
                     )}
                     {messages.map((m, index) =>
                         m.role === "user" ? (
@@ -286,7 +401,18 @@ function Conversation({
                         ) : (
                             <div key={m.id} className="grid shrink-0 gap-3 empty:hidden">
                                 {m.parts.map((p, i) => {
-                                    if (p.type === "text") return <ChatText key={i} text={p.text} classes={classes} />;
+                                    if (p.type === "text")
+                                        return (
+                                            <ChatText
+                                                key={i}
+                                                text={p.text}
+                                                classes={classes}
+                                                onLocate={(id) => {
+                                                    setExpanded(false);
+                                                    onLocate(id);
+                                                }}
+                                            />
+                                        );
                                     if (p.type === "tool-ask_question" && p.state === "input-available")
                                         return (
                                             <div key={i} className="grid gap-2">
@@ -297,6 +423,7 @@ function Conversation({
                                                             {p.input.choices?.map((choice, j) => (
                                                                 <button
                                                                     key={j}
+                                                                    data-action="clarification"
                                                                     disabled={isBusy || !canSend}
                                                                     onClick={() => send(choice)}
                                                                     className="rounded-xl border border-violet-200 p-2 text-left text-sm text-violet-800 hover:bg-violet-50"
@@ -320,7 +447,11 @@ function Conversation({
                                                 current={saved}
                                                 input={p.input}
                                                 extras={extras}
-                                                onApply={onApply}
+                                                onApply={(next) => {
+                                                    setExpanded(false);
+                                                    return onApply(next);
+                                                }}
+                                                onUndo={onUndo}
                                                 onRetry={canSend ? () => void regenerate() : undefined}
                                             />
                                         ) : null;
@@ -335,12 +466,21 @@ function Conversation({
                             </div>
                         ),
                     )}
+                    {!readOnly && !isBusy && !error && messages.at(-1)?.metadata?.interrupted && (
+                        <Button variant="outline" size="sm" disabled={!canSend} onClick={() => void regenerate()}>
+                            Try again
+                        </Button>
+                    )}
                     {isBusy && (
                         <p
                             role="status"
                             className="flex shrink-0 items-center gap-2 text-sm font-medium text-violet-700"
                         >
-                            <FontAwesomeIcon icon={faSparkles} className="motion-safe:animate-pulse" />
+                            <span className="assistant-pulse" aria-hidden="true">
+                                <i />
+                                <i />
+                                <i />
+                            </span>
                             {progress || (status === "submitted" ? "Reading your request" : "Writing a response")}
                         </p>
                     )}
@@ -353,11 +493,25 @@ function Conversation({
                         </div>
                     )}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 px-5 pt-2 pb-2.5 text-xs text-slate-600">
+                {away && messages.length > 0 && (
+                    <button
+                        className="assistant-jump"
+                        onClick={() => {
+                            if (log.current) {
+                                log.current.scrollTop = log.current.scrollHeight;
+                                following.current = true;
+                                setAway(false);
+                            }
+                        }}
+                    >
+                        <FontAwesomeIcon icon={faArrowDown} /> Jump to latest
+                    </button>
+                )}
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 px-5 pt-1 pb-1.5 text-xs text-slate-600">
                     <Switch
                         label="Include notes and source previews"
                         checked={extras}
-                        disabled={isBusy}
+                        disabled={isBusy || opening}
                         className="assistant-extras"
                         onChange={setExtras}
                     />
@@ -381,6 +535,10 @@ function Conversation({
                     className="assistant-composer mx-3 shrink-0 rounded-t-2xl border border-b-0 border-slate-200 bg-white"
                 >
                     <MentionInput
+                        seed={readOnly || picking || browsing ? undefined : seed}
+                        onSeedUsed={onSeedUsed}
+                        onTyping={setTyping}
+                        visible={isOpen && !picking && !browsing && !readOnly}
                         classes={classes}
                         isBusy={isBusy}
                         disabled={!canSend}

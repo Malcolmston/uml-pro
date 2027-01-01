@@ -55,3 +55,35 @@
 .project-visibility input{accent-color:#6548df}
 .project-visibility small{display:block;color:#5d6780;font-size:13px;line-height:1.5;margin-top:2px}
 @media(max-width:620px){.storage-meter{grid-template-columns:1fr;gap:14px;padding:16px}}
+
+.workspace-card-preview { display:block; padding:0; position:relative; }
+.workspace-card-preview .gallery-preview { height:100%; border:0; }
+.workspace-card-preview .gallery-preview svg:not(.svg-inline--fa) {max-height:163px;}
+.workspace-class-count {position:absolute;right:8px;bottom:7px;background:#fff;color:#475774;border:1px solid #e2e7f1;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:600;}
+.workspace-assistant {display:inline-flex;align-items:center;gap:7px;align-self:flex-start;margin:6px 16px 0;font-size:13px;font-weight:600;color:#5741bd;padding:5px 0;}
+.workspace-assistant:hover {text-decoration:underline;}
+.workspace-card-meta {flex-wrap:wrap;align-items:center;border-top:1px solid #edf0f6;margin-top:8px;padding:10px 14px;gap:6px;}
+.workspace-card-meta p {min-width:0;flex:1 1 112px}
+.workspace-card-meta > div {margin-left:auto;}
+.workspace-projects[data-view=list] .workspace-assistant {align-self:center;margin:8px;}
+.workspace-projects[data-view=list] .workspace-card-meta {margin:0;border:0;width:min(44%,340px);}
+.workspace-projects[data-view=list] .gallery-preview svg:not(.svg-inline--fa){max-height:88px;padding:2px}
+.workspace-projects[data-view=list] .workspace-class-count{display:none}
+@media(max-width:700px) {
+    .workspace-projects[data-view=list] .workspace-card {flex-wrap:wrap}
+    .workspace-projects[data-view=list] .workspace-card-meta {width:100%;flex-direction:row;border-top:1px solid #edf0f6;}
+    .workspace-projects[data-view=list] .workspace-card-meta p {flex:1}
+    .workspace-projects[data-view=list] .workspace-card-preview{display:none}
+    .workspace-heading .site-button {padding:10px 13px;}
+}
+
+@media(max-width:590px) {
+    .account-handle {display:none;}
+    .site-header-inner {padding:10px 16px;gap:6px;}
+    .account-nav {gap:0;flex-wrap:nowrap;}
+    .account-nav :is(a,button) {padding-inline:5px;letter-spacing:normal;font-size:12px;}
+    .brand {font-size:21px;}
+    .brand-mark {width:30px;height:30px;}
+    .workspace-sidebar[aria-label="Workspace navigation"] {padding:4px 10px;}
+    .workspace-sidebar[aria-label="Workspace navigation"] > :is(a[href="/dashboard"],a[href="/gallery"]) {display:none;}
+}

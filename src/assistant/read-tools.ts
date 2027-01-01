@@ -117,7 +117,7 @@ export function assistantTools(snapshot: Snapshot) {
     };
 }
 export type ChatMessage = UIMessage<
-    { label?: string },
+    { label?: string; interrupted?:boolean },
     { progress: string },
     InferUITools<ReturnType<typeof assistantTools>>
 >;

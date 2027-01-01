@@ -1,4 +1,5 @@
 import { Children, isValidElement, useState, type ComponentProps, type ReactNode } from "react";
+import { track } from "@/observability/interaction";
 import * as Select from "@radix-ui/react-select";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +45,14 @@ export function Choice({ value, onValueChange, children, className, disabled, ..
     // A native modal dialog makes the rest of the document inert, including body portals.
     const [container, setContainer] = useState<HTMLDialogElement | null>(null);
     return (
-        <Select.Root value={"v:" + value} onValueChange={(v) => onValueChange(v.slice(2))} disabled={disabled}>
+        <Select.Root
+            value={"v:" + value}
+            onValueChange={(v) => {
+                track("ui.select", { "ui.area": "menu", "ui.control": "option" });
+                onValueChange(v.slice(2));
+            }}
+            disabled={disabled}
+        >
             <Select.Trigger
                 {...props}
                 ref={(el) => {

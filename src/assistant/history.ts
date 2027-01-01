@@ -82,7 +82,7 @@ export function restoreChat(turns: SavedTurn[], scope: string, base: string) {
                 });
         }
         if (!turn.complete) parts.push({ type: "text", text: "This response was interrupted." });
-        messages.push({ id: "answer-" + turn.id, role: "assistant", parts });
+        messages.push({ id: "answer-" + turn.id, role: "assistant", parts, metadata: { interrupted: !turn.complete } });
     }
     return { messages, readOnly };
 }

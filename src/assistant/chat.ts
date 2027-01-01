@@ -1,3 +1,4 @@
+import {bindAction} from "../observability/account";
 import {
     createUIMessageStream,
     createUIMessageStreamResponse,
@@ -122,6 +123,7 @@ export async function chat(req: Request, model: LanguageModel = MODEL, accountId
         .parts.map((p) => p.text)
         .join("\n");
     const key = body.data.chat;
+    bindAction(req.headers,body.data.resume?"continue":"request");
     if (key && accountId) {
         try {
             if (!(await startTurn(accountId, key, question, !!body.data.resume)))

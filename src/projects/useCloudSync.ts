@@ -46,7 +46,12 @@ export function useCloudSync(cloud:ProjectDocument|undefined,now:Saved,apply:(da
   return()=>{active.current=false;clearInterval(poll);clearTimeout(timer.current);window.removeEventListener("beforeunload",leaving);if(dirty())draft();};
  },[cloud?.id]);
  useEffect(()=>{
-  if(!cloud||!dirty())return;
+  if(!cloud)return;
+  // Undo or reapply can return to the saved snapshot before the debounce fires.
+  if(!dirty()){
+   if(!inFlight.current&&!blocked.current){clear();setStatus("saved");}
+   return;
+  }
   draft();if(blocked.current)return;
   setStatus("saving");clearTimeout(timer.current);timer.current=setTimeout(()=>void flush(),700);
   return()=>clearTimeout(timer.current);

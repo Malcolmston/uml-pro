@@ -1,3 +1,4 @@
+import {bindAction} from "../observability/account";
 import { verifiedSession } from "../accounts/server";
 import { modelsFor } from "./models";
 import { isPlan } from "./plans";
@@ -49,6 +50,7 @@ export async function billing(req: Request) {
         const raw = await req.text();
         if (raw.length > 1000) return reply({ error: "Invalid request" }, 400);
         const { action, plan, review } = JSON.parse(raw);
+        if(typeof action==="string")bindAction(req.headers,action);
         if (action === "change" && isPlan(plan) && plan !== 0) {
             await switchPlan(id, plan, review);
             return reply({ processing: true });

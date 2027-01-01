@@ -1,3 +1,4 @@
+import { track } from "@/observability/interaction";
 import { useMemo, useState } from "react";
 import { reviewProposal } from "@/assistant/review";
 import type { Saved } from "@/lib/saved";
@@ -10,26 +11,53 @@ export function DiagramProposal({
     current,
     extras,
     onApply,
+    onUndo,
     onRetry,
 }: {
     input: unknown;
     base: Saved;
     current: Saved;
     extras: boolean;
-    onApply: (next: Saved) => void;
+    onApply: (next: Saved) => Saved;
+    onUndo: () => void;
     onRetry?: () => void;
 }) {
+    const [applied, setApplied] = useState<Saved>();
     const [preview, setPreview] = useState(false);
     const [decision, setDecision] = useState("");
     const review = useMemo(() => reviewProposal(base, input, extras), [base, input, extras]);
     if (decision)
         return (
-            <p role="status" className="text-sm font-medium text-violet-800">
+            <p
+                role="status"
+                className="flex items-center justify-between gap-2 rounded-xl bg-violet-50 px-3 py-2 text-sm font-medium text-violet-800"
+            >
                 {decision}
+                {applied && applied.diagram === current.diagram && applied.offsets === current.offsets && (
+                    <button
+                        className="ml-3 underline"
+                        onClick={() => {
+                            onUndo();
+                            setApplied(undefined);
+                            setDecision("");
+                        }}
+                    >
+                        Undo
+                    </button>
+                )}
             </p>
         );
     if (base.diagram !== current.diagram || base.offsets !== current.offsets)
-        return <p className="text-sm">The diagram changed. Ask for an updated proposal.</p>;
+        return (
+            <div className="grid gap-2 text-sm">
+                <p>The diagram has changed since this draft.</p>
+                {onRetry && (
+                    <Button size="sm" variant="outline" onClick={onRetry}>
+                        Regenerate proposal
+                    </Button>
+                )}
+            </div>
+        );
     if (!review.saved)
         return (
             <div role="alert" className="grid gap-2 text-sm text-red-700">
@@ -105,13 +133,21 @@ export function DiagramProposal({
                     size="sm"
                     className="flex-1 rounded-lg"
                     onClick={() => {
-                        onApply(review.saved);
-                        setDecision("Applied to diagram · Undo available in Tools");
+                        setApplied(onApply(review.saved));
+                        track("assistant.apply", { "changes.count": review.steps.length });
+                        setDecision("Applied to diagram");
                     }}
                 >
                     {review.skipped.length ? "Apply valid changes" : "Apply changes"}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setDecision("Proposal dismissed")}>
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                        track("assistant.dismiss");
+                        setDecision("Proposal dismissed");
+                    }}
+                >
                     Dismiss
                 </Button>
             </div>

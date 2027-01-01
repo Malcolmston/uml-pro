@@ -29,6 +29,7 @@ export function GalleryActions({ project, onStar }: { project: GalleryProject; o
         <>
             <div className="gallery-actions">
                 <button
+                    data-action={starred?"unstar":"star"}
                     aria-pressed={starred}
                     disabled={busy}
                     title={starred ? "Remove star" : "Star this project"}
@@ -42,6 +43,7 @@ export function GalleryActions({ project, onStar }: { project: GalleryProject; o
                 </button>
                 <button
                     disabled={busy}
+                    data-action="fork"
                     title={"Create an independent copy · " + forks + " public forks"}
                     onClick={() =>
                         void run(async () => setFork({ clientId: crypto.randomUUID(), usage: await storageUsage() }))

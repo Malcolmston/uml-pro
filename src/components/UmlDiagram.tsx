@@ -14,6 +14,8 @@ import { NoteLine } from "./NoteLine";
 
 export type View = "edit" | "code" | "inspect";
 type Props = {
+    fit:boolean;
+    onAsk:(id:string)=>void;
     diagram: Diagram;
     offsets: Offsets;
     setOffsets: (edit: (offsets: Offsets) => Offsets, gesture?: object) => void;
@@ -26,16 +28,23 @@ type Props = {
     picked?: string;
 };
 
-export function UmlDiagram({ diagram, offsets, setOffsets, change, onView, onEditGroup, onEditNote, onPick, picked }: Props) {
+export function UmlDiagram({ fit,onAsk,diagram, offsets, setOffsets, change, onView, onEditGroup, onEditNote, onPick, picked }: Props) {
     const { nodes, links, hosts, notes = [] } = diagram;
     const [open, setOpen] = useState<Open>({});
-    const [minWidth, setMinWidth] = useState(0);
+    const [viewport, setViewport] = useState({w:0,h:0});
     const svgRef = useRef<SVGSVGElement>(null);
 
-    // center the diagram in the space it starts with
-    useLayoutEffect(() => setMinWidth(svgRef.current!.parentElement!.clientWidth), []);
-
-    const { boxes, frames, noteBoxes, width, height } = layout(diagram, open, offsets, minWidth);
+    useLayoutEffect(() => {
+        const parent = svgRef.current!.parentElement!;
+        const observer = new ResizeObserver(([entry])=>{
+            if(entry)setViewport({w:entry.contentRect.width,h:entry.contentRect.height});
+        });
+        observer.observe(parent);
+        return ()=>observer.disconnect();
+    },[]);
+    const { boxes, frames, noteBoxes, width, height } = layout(diagram, open, offsets, fit?0:viewport.w);
+    const canvasWidth=fit?width:Math.max(width,viewport.w);
+    const scale = fit && viewport.w && viewport.h ? Math.min(1,viewport.w/width,viewport.h/height) : 1;
 
     const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
     const find = (id: string) => {
@@ -78,8 +87,8 @@ export function UmlDiagram({ diagram, offsets, setOffsets, change, onView, onEdi
                 "separator",
                 { label: "Reset positions", onSelect: () => setOffsets(() => ({})), disabled: !Object.keys(offsets).length },
             ]}>
-                <svg ref={svgRef} width={width} height={height}
-                    className="block min-w-full min-h-full select-none font-mono text-[13px]">
+                <svg ref={svgRef} width={canvasWidth*scale} height={height*scale} viewBox={`0 0 ${canvasWidth} ${height}`}
+                    className="block mx-auto select-none font-mono text-[13px]">
                     <LinkMarkers />
 
                     {frames.map((frame) => {
@@ -134,6 +143,7 @@ export function UmlDiagram({ diagram, offsets, setOffsets, change, onView, onEdi
                             <DiagramMenu key={box.node.id} items={[
                                 { label: "Edit", onSelect: () => onView("edit", [box.node]) },
                                 { label: "View as code", onSelect: () => onView("code", [box.node]) },
+                                ...(!box.node.hiddenFromAI ? [{label:"Ask assistant",onSelect:()=>onAsk(box.node.id)}]:[]),
                                 { label: "Inspect", onSelect: () => onView("inspect", [box.node]) },
                                 "separator",
                                 ...commonItems(box.node.id, [box.node]),

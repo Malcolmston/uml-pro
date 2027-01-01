@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { identify } from "../observability/interaction";
 import { account } from "./client";
 
 const AccountId = createContext<string | null>(null);
@@ -6,6 +7,7 @@ export const useAccountId = () => useContext(AccountId);
 
 export function RequireSession({ children }: { children: ReactNode }) {
     const { data: session, isPending, error, refetch } = account.useSession();
+    useEffect(()=>{if(!isPending)identify(session?.user.id);},[session?.user.id,isPending]);
     useEffect(() => {
         if (!isPending && !session && !error) location.replace("/signin?next=" + encodeURIComponent(location.pathname + location.search));
     }, [isPending, session, error]);
