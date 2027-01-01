@@ -176,6 +176,130 @@ try {
             doc.author === a.username && doc.snapshot && !doc.owner_id && !doc.clientId,
             "read-only gallery detail has no internal account metadata",
         );
+        const star = { action: "star", id: listed.id, starred: true };
+        const fork = {
+            action: "fork",
+            id: listed.id,
+            revision: 2,
+            clientId: crypto.randomUUID(),
+            name: "Copy",
+            description: "QA",
+            listed: false,
+        };
+        for (const cmd of [star, fork]) {
+            check((await request("", "", cmd)).status === 401, "anonymous " + cmd.action + " denied");
+            check((await request(b.cookie, "", { ...cmd, id })).status === 404, "unlisted " + cmd.action + " denied");
+        }
+        const stars = await Promise.all([request(b.cookie, "", star), request(b.cookie, "", star)]);
+        check((await stars[0]!.json()).stars === 1 && (await stars[1]!.json()).stars === 1, "repeat stars count once");
+        const favorites = async () => (await request(b.cookie, "?gallery&starred&sort=stars")).json();
+        check((await favorites()).items[0].starred && !(await browse()).items[0].starred, "stars are personal");
+        check((await request("", "?gallery&starred")).status === 401, "personal gallery requires sign in");
+        check((await (await request(a.cookie, "", star)).json()).stars === 2, "distinct accounts can star");
+        check(
+            (await (await request(b.cookie, "", { ...star, starred: false })).json()).stars === 1 &&
+                !(await favorites()).items.length,
+            "unstar removes favorite",
+        );
+        check((await request(a.cookie, "", fork)).status === 422, "fork cannot exceed private quota");
+        check((await request(b.cookie, "", { ...fork, revision: 1 })).status === 409, "fork verifies source revision");
+        const beforeFork = await (await request(b.cookie, "?usage")).json();
+        const f = await (await request(b.cookie, "", fork)).json();
+        check(
+            f.id !== listed.id &&
+                f.snapshot?.diagram.nodes.length === 2 &&
+                !f.listed &&
+                f.role === "owner" &&
+                f.revision === 1,
+            "new owner gets private diagram copy",
+        );
+        check((await (await request(b.cookie, "", fork)).json()).id === f.id, "fork retry is idempotent");
+        check(
+            (await (await request(b.cookie, "?usage")).json()).bytes > beforeFork.bytes &&
+                (await browse()).items[0].forks === 0,
+            "private fork consumes own storage and stays private",
+        );
+        check((await request(a.cookie, "?id=" + f.id)).status === 404, "source author cannot access private fork");
+        check(
+            (await request(b.cookie, "", { ...edit, id: f.id })).ok &&
+                (await (await request("", "?gallery&id=" + listed.id)).json()).classes === 2,
+            "fork edits leave original intact",
+        );
+        check(
+            (await request(b.cookie, "", { action: "visibility", id: f.id, revision: 2, listed: true })).ok,
+            "publish fork",
+        );
+        const forkInfo = async () => (await request("", "?gallery&id=" + f.id)).json();
+        check(
+            (await forkInfo()).source.author === a.username &&
+                (await (await request("", "?gallery&id=" + listed.id)).json()).forks === 1,
+            "public fork shows attribution and increments count",
+        );
+        const { startTurn, recordReply } = await import("../src/assistant/history-store");
+        const { fingerprint } = await import("../src/assistant/history");
+        const key = {
+            project: listed.id,
+            thread: crypto.randomUUID(),
+            turn: crypto.randomUUID(),
+            base: await fingerprint(sample),
+            scope: await fingerprint("scope"),
+        };
+        const chats = "?chats&id=" + listed.id;
+        const transcript = chats + "&thread=" + key.thread;
+        const read = async (cookie: string, query = transcript) => (await request(cookie, query)).json();
+        check(
+            !(await startTurn(ids[1]!, key, "Cannot edit", false)),
+            "gallery readers cannot create chats on the source",
+        );
+        const bytesBeforeChat = (await getUsage()).bytes;
+        check(await startTurn(uid, key, "Private prompt", false), "prompt saved before response");
+        check(
+            (await read(a.cookie)).items[0].prompt === "Private prompt" && !(await read(a.cookie)).items[0].complete,
+            "interrupted request recoverable",
+        );
+        const chunk = {
+            answer: "First ",
+            changes: [{ action: "addClass" as const, name: "Part", kind: "class" as const }],
+            question: null,
+            complete: false,
+        };
+        check(
+            (await recordReply(uid, key, chunk)) && (await startTurn(uid, key, "Private prompt", true)),
+            "continuation reuses the original turn",
+        );
+        check(
+            await recordReply(uid, key, { ...chunk, answer: "reply", changes: [], complete: true }),
+            "save final response",
+        );
+        check((await getUsage()).bytes > bytesBeforeChat, "saved chats count toward author storage");
+        const turn = (await read(a.cookie)).items[0];
+        check(
+            turn.answer === "First reply" &&
+                turn.changes.length === 1 &&
+                turn.complete &&
+                (await read(a.cookie, chats)).items[0].turns === 1,
+            "one complete chat and draft retrievable",
+        );
+        check(
+            (await request("", transcript)).status === 401 &&
+                !JSON.stringify(await read("", "?gallery&id=" + listed.id)).includes("Private prompt"),
+            "no chat data in gallery",
+        );
+        await request(a.cookie, "", { action: "invite", id: listed.id, username: b.username, role: "editor" });
+        check(
+            !(await read(b.cookie)).items.length &&
+                !(await read(b.cookie, chats)).items.length &&
+                !(await read(b.cookie, "?chats&id=" + f.id)).items.length,
+            "collaborators and forks have separate histories",
+        );
+        await request(b.cookie, "", { action: "deleteChat", id: listed.id, thread: key.thread });
+        check((await read(a.cookie)).items.length === 1, "other editors cannot delete history");
+        await request(a.cookie, "", { action: "deleteChat", id: listed.id, thread: key.thread });
+        check((await getUsage()).bytes === bytesBeforeChat, "deleting chats frees storage");
+        check(
+            !(await read(a.cookie)).items.length && !(await recordReply(uid, key, chunk)),
+            "delete prevents late replies recreating chat",
+        );
         check(
             (await request(b.cookie, "", { action: "visibility", id, revision: 3, listed: true })).status === 404,
             "other users cannot list a private project",
@@ -198,8 +322,24 @@ try {
             "restore cannot exceed private quota",
         );
         check((await browse()).items.length === 0, "deleted projects disappear from gallery");
+        check(
+            !(await forkInfo()).source && (await forkInfo()).classes === 1,
+            "source deletion hides attribution and preserves the independent fork",
+        );
+        check(
+            (await request(b.cookie, "", star)).status === 404 &&
+                (await request(b.cookie, "", { ...fork, clientId: crypto.randomUUID() })).status === 404,
+            "deleted projects cannot be starred or forked",
+        );
         const usage = await getUsage();
         await pool.query("INSERT INTO uml_storage_override(user_id,limit_bytes) VALUES($1,$2)", [uid, usage.bytes]);
+        check(
+            await startTurn(uid, { ...key, project: id, turn: crypto.randomUUID() }, "Extra", false).then(
+                () => false,
+                (e) => e.name === "Error" && e.message.includes("Cloud storage"),
+            ),
+            "full storage blocks extra chats",
+        );
         check((await make("over", true)).status === 422, "public projects share owner's byte limit");
         await request(a.cookie, "", { action: "invite", id, username: b.username, role: "editor" });
         check(

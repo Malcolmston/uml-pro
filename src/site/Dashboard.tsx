@@ -168,6 +168,9 @@ export function Dashboard() {
                     >
                         <FontAwesomeIcon icon={faPlus} /> New project
                     </button>
+                    <a href="/gallery?starred">
+                        <span aria-hidden="true">★</span> Starred projects
+                    </a>
                     <a href="/gallery">
                         <span aria-hidden="true">◇</span> Public gallery
                     </a>

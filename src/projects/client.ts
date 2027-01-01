@@ -8,6 +8,7 @@ import {
 } from "./contracts";
 import type { WorkspaceUsage } from "./limits";
 import type { GalleryResult, GalleryDocument } from "./contracts";
+import type { ChatSummary, SavedTurn } from "../assistant/history";
 import type { Saved } from "../lib/saved";
 export class ProjectError extends Error {
     constructor(
@@ -38,13 +39,32 @@ export async function workspace() {
 }
 export const listCloud = () => workspace().then((r) => r.projects);
 export const storageUsage = () => fetch("/api/projects?usage", { cache: "no-store" }).then(json<WorkspaceUsage>);
-export const galleryItems = (q: string, page: number, sort: string, signal: AbortSignal) =>
-    fetch("/api/projects?gallery&" + new URLSearchParams({ q, page: String(page), sort }), {
-        cache: "no-store",
-        signal,
-    }).then(json<GalleryResult>);
+export const galleryItems = (q: string, page: number, sort: string, signal: AbortSignal, starred = false) =>
+    fetch(
+        "/api/projects?gallery&" +
+            new URLSearchParams({ q, page: String(page), sort, ...(starred && { starred: "1" }) }),
+        {
+            cache: "no-store",
+            signal,
+        },
+    ).then(json<GalleryResult>);
 export const galleryDocument = (id: string) =>
     fetch("/api/projects?gallery&id=" + encodeURIComponent(id), { cache: "no-store" }).then(json<GalleryDocument>);
+export const chatList = (id: string, offset = 0) =>
+    fetch("/api/projects?" + new URLSearchParams({ chats: "1", id, offset: String(offset) }), {
+        cache: "no-store",
+    }).then(json<{ items: ChatSummary[]; hasMore: boolean }>);
+export async function chatTurns(id: string, thread: string) {
+    const turns: SavedTurn[] = [];
+    for (;;) {
+        const page = await fetch(
+            "/api/projects?" + new URLSearchParams({ chats: "1", id, thread, offset: String(turns.length) }),
+            { cache: "no-store" },
+        ).then(json<{ items: SavedTurn[]; hasMore: boolean }>);
+        turns.push(...page.items);
+        if (!page.hasMore) return turns.reverse();
+    }
+}
 export const getCloud = (id: string) =>
     fetch("/api/projects?id=" + encodeURIComponent(id), { cache: "no-store" }).then(json<ProjectDocument>);
 export const getHistory = (id: string) =>

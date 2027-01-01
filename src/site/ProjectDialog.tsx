@@ -11,6 +11,7 @@ import { faLock, faGlobe } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid"
 
 type Props = {
     project?: Project;
+    fork?: { name: string; description: string };
     usage?: WorkspaceUsage;
     busy: boolean;
     problem: string;
@@ -18,8 +19,12 @@ type Props = {
     onClose: () => void;
 };
 
-export function ProjectDialog({ project, usage, busy, problem, onSave, onClose }: Props) {
-    const [draft] = useState(() => project ?? newProject("Untitled project", ""));
+export function ProjectDialog({ project, fork, usage, busy, problem, onSave, onClose }: Props) {
+    const [draft] = useState(
+        () =>
+            project ??
+            newProject(fork ? ("Fork of " + fork.name).slice(0, 80) : "Untitled project", fork?.description ?? ""),
+    );
     const [name, setName] = useState(draft.name);
     const [description, setDescription] = useState(draft.description);
     const descriptionBox = useRef<HTMLTextAreaElement>(null);
@@ -43,8 +48,14 @@ export function ProjectDialog({ project, usage, busy, problem, onSave, onClose }
         onSave({ ...draft, name: name.trim(), description: description.trim() }, listed);
     };
     return (
-        <Dialog title={project ? "Edit project" : "New project"} onClose={onClose}>
+        <Dialog title={project ? "Edit project" : fork ? "Fork project" : "New project"} onClose={onClose}>
             <form onSubmit={save} className="grid gap-4">
+                {fork && (
+                    <p className="text-sm text-slate-600">
+                        Create an independent copy of <strong>{fork.name}</strong> in your workspace. Changes to your
+                        fork won’t affect the original.
+                    </p>
+                )}
                 <Field label="Name">
                     <Input
                         value={name}
@@ -92,7 +103,8 @@ export function ProjectDialog({ project, usage, busy, problem, onSave, onClose }
                             <span>
                                 <strong>Public</strong>
                                 <small>
-                                    Anyone can see your username, diagram, notes and future edits in the gallery.
+                                    Anyone can see your username, diagram, notes and future edits. Members can fork a
+                                    copy.
                                 </small>
                             </span>
                         </label>
@@ -115,7 +127,15 @@ export function ProjectDialog({ project, usage, busy, problem, onSave, onClose }
                         Cancel
                     </Button>
                     <Button type="submit" disabled={busy || (full && !listed)}>
-                        {project ? "Save" : listed ? "Create public project" : "Create project"}
+                        {project
+                            ? "Save"
+                            : fork
+                              ? listed
+                                  ? "Create public fork"
+                                  : "Create private fork"
+                              : listed
+                                ? "Create public project"
+                                : "Create project"}
                     </Button>
                 </div>
             </form>

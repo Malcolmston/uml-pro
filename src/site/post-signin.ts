@@ -1,7 +1,7 @@
 /** Only app-owned destinations may survive the authentication round trip. */
 export function postSignInPath(search: string): string {
     const next = new URLSearchParams(search).get("next");
-    return next && /^\/(dashboard|editor|account)(?:\?|#|$)/.test(next) ? next : "/dashboard";
+    return next && /^\/(dashboard|editor|account|gallery)(?:\?|#|$)/.test(next) ? next : "/dashboard";
 }
 
 export function signupPath(next: string): string {

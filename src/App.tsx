@@ -118,7 +118,7 @@ export function App({cloud}:{cloud:ProjectDocument}) {
                 )}
                 <footer className="editor-status"><span>{diagram.nodes.length} {diagram.nodes.length === 1 ? "class" : "classes"} · {diagram.links.length} {diagram.links.length === 1 ? "connection" : "connections"}</span><span>{listed?"Public gallery":"Cloud project"}</span></footer>
             </main>
-            <AssistantPanel onApply={replace} saved={{ diagram, offsets }} isOpen={isAsking && !open} onClose={() => setIsAsking(false)} />
+            <AssistantPanel projectId={cloud.id} onApply={replace} saved={{ diagram, offsets }} isOpen={isAsking && !open} onClose={() => setIsAsking(false)} />
             </div>
 
             {open?.view === "edit" && (

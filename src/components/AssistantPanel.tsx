@@ -1,8 +1,17 @@
 import { useChat } from "@ai-sdk/react";
-import { faSparkles, faTrash, faXmark, faExpand, faCompress } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
+import {
+    faSparkles,
+    faClockRotateLeft,
+    faPlus,
+    faXmark,
+    faExpand,
+    faCompress,
+} from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { DiagramTransport } from "@/assistant/transport";
 import { useEffect, useRef, useState } from "react";
+import { fingerprint, restoreChat, type ChatIdentity } from "@/assistant/history";
+import { ChatHistory } from "./ChatHistory";
 import { AssistantWelcome } from "./AssistantWelcome";
 import { contextOf } from "@/assistant/context";
 import { conversation, textOf } from "@/assistant/conversation";
@@ -14,9 +23,10 @@ import { ChatText } from "./ChatText";
 import { DiagramProposal } from "./DiagramProposal";
 import { MentionInput } from "./MentionInput";
 import { ModelPicker } from "./ModelPicker";
+import { Switch } from "./ui/switch";
 import { Button } from "./ui/button";
 
-type Props = { saved: Saved; isOpen: boolean; onClose: () => void; onApply: (next: Saved) => void };
+type Props = { projectId: string; saved: Saved; isOpen: boolean; onClose: () => void; onApply: (next: Saved) => void };
 
 export function AssistantPanel(props: Props) {
     const [expanded, setExpanded] = useState(false);
@@ -62,6 +72,7 @@ export function AssistantPanel(props: Props) {
             {/* Reset both the transcript and draft when access changes, even with a request in flight. */}
             <Conversation
                 key={JSON.stringify([extras, hidden])}
+                scope={JSON.stringify([extras, hidden])}
                 {...props}
                 {...{ billing, failed, refresh, model, setChosen, extras, setExtras, count, expanded, setExpanded }}
             />
@@ -70,6 +81,7 @@ export function AssistantPanel(props: Props) {
 }
 
 type ChatProps = Props & {
+    scope: string;
     billing?: BillingStatus;
     failed: boolean;
     refresh: () => Promise<void>;
@@ -82,6 +94,8 @@ type ChatProps = Props & {
     setExpanded: (v: boolean) => void;
 };
 function Conversation({
+    projectId,
+    scope,
     saved,
     isOpen,
     onClose,
@@ -100,6 +114,12 @@ function Conversation({
     const latest = useRef({ saved, model });
     latest.current = { saved, model };
     const base = useRef(saved);
+    const [thread, setThread] = useState<string>(() => crypto.randomUUID());
+    const currentThread = useRef(thread);
+    currentThread.current = thread;
+    const identity = useRef<ChatIdentity | undefined>(undefined);
+    const [browsing, setBrowsing] = useState(false);
+    const [readOnly, setReadOnly] = useState(false);
     const modelId = useRef(model?.id);
     const [picking, setPicking] = useState(false);
     useEffect(() => {
@@ -109,14 +129,22 @@ function Conversation({
         () =>
             new DiagramTransport({
                 api: "/api/chat",
-                prepareSendMessagesRequest: ({ messages, body }) => {
+                prepareSendMessagesRequest: async ({ messages, body }) => {
                     if (!body?.resume) {
                         base.current = latest.current.saved;
                         modelId.current = latest.current.model?.id;
+                        identity.current = {
+                            project: projectId,
+                            thread: currentThread.current,
+                            turn: crypto.randomUUID(),
+                            base: await fingerprint(base.current),
+                            scope: await fingerprint(scope),
+                        };
                     }
                     return {
                         body: {
                             ...conversation(messages),
+                            chat: identity.current,
                             resume: body?.resume,
                             model: modelId.current,
                             context: contextOf(base.current, extras),
@@ -137,7 +165,7 @@ function Conversation({
             void refresh();
         },
     });
-    const canSend = !!billing && billing.remaining > 0 && !!model;
+    const canSend = !readOnly && !!billing && billing.remaining > 0 && !!model;
     const isBusy = status === "submitted" || status === "streaming";
     const classes = saved.diagram.nodes.filter((n) => !n.hiddenFromAI).map((n) => n.id);
     const log = useRef<HTMLDivElement>(null);
@@ -146,13 +174,48 @@ function Conversation({
         if (status === "submitted") following.current = true;
         if (isOpen && log.current && messages.length && following.current)
             log.current.scrollTop = log.current.scrollHeight;
-    }, [messages, status, isOpen, progress]);
+    }, [messages, status, isOpen, progress, browsing]);
+    const newChat = () => {
+        setThread(crypto.randomUUID());
+        setMessages([]);
+        clearError();
+        setReadOnly(false);
+        setBrowsing(false);
+    };
     const send = (text: string, label?: string) => {
         if (canSend && !isBusy) void sendMessage({ text, metadata: { label } });
     };
     return (
         <>
-            <div hidden={picking && !!billing} className="flex flex-1 min-h-0 flex-col [&[hidden]]:hidden">
+            {browsing && (
+                <ChatHistory
+                    projectId={projectId}
+                    active={thread}
+                    onBack={() => setBrowsing(false)}
+                    onNew={newChat}
+                    onDeleted={(id) => {
+                        if (id === thread) {
+                            newChat();
+                            setBrowsing(true);
+                        }
+                    }}
+                    onOpen={async (id, turns) => {
+                        const snapshot = latest.current.saved;
+                        const restored = restoreChat(turns, await fingerprint(scope), await fingerprint(snapshot));
+                        base.current = snapshot;
+                        following.current = true;
+                        setReadOnly(restored.readOnly);
+                        setThread(id);
+                        clearError();
+                        setMessages(restored.messages);
+                        setBrowsing(false);
+                    }}
+                />
+            )}
+            <div
+                hidden={browsing || (picking && !!billing)}
+                className="flex flex-1 min-h-0 flex-col [&[hidden]]:hidden"
+            >
                 <header className="flex shrink-0 items-center gap-1 border-b border-slate-100 bg-white px-3.5 py-3">
                     <span className="grid size-9 place-items-center rounded-xl bg-[#6548df] text-base text-white shadow-sm">
                         <FontAwesomeIcon icon={faSparkles} />
@@ -169,15 +232,22 @@ function Conversation({
                     <Button
                         size="icon-sm"
                         variant="ghost"
-                        aria-label="Clear chat"
-                        title="Clear chat"
-                        disabled={!messages.length || isBusy}
-                        onClick={() => {
-                            setMessages([]);
-                            clearError();
-                        }}
+                        aria-label="Chat history"
+                        title="Chat history"
+                        disabled={isBusy}
+                        onClick={() => setBrowsing(true)}
                     >
-                        <FontAwesomeIcon icon={faTrash} />
+                        <FontAwesomeIcon icon={faClockRotateLeft} />
+                    </Button>
+                    <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label="New chat"
+                        title="New chat"
+                        disabled={isBusy}
+                        onClick={newChat}
+                    >
+                        <FontAwesomeIcon icon={faPlus} />
                     </Button>
                     <Button
                         size="icon-sm"
@@ -284,24 +354,32 @@ function Conversation({
                     )}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 px-5 pt-2 pb-2.5 text-xs text-slate-600">
-                    <label className="flex items-center gap-2">
-                        <input
-                            type="checkbox"
-                            className="size-4 accent-violet-600"
-                            checked={extras}
-                            disabled={isBusy}
-                            onChange={(e) => setExtras(e.target.checked)}
-                        />
-                        Include notes and source previews
-                    </label>
-
+                    <Switch
+                        label="Include notes and source previews"
+                        checked={extras}
+                        disabled={isBusy}
+                        className="assistant-extras"
+                        onChange={setExtras}
+                    />
                     {billing && billing.remaining <= 0 && (
                         <a href="/account#billing" className="underline">
                             Out of AI credits · View plans
                         </a>
                     )}
                 </div>
-                <div className="assistant-composer mx-3 shrink-0 rounded-t-2xl border border-b-0 border-slate-200 bg-white">
+                {readOnly && (
+                    <p className="px-4 pb-2 text-xs text-slate-600">
+                        Diagram access has changed. This chat is read-only to keep excluded content out of future
+                        requests.{" "}
+                        <button className="underline" onClick={newChat}>
+                            Start a new chat
+                        </button>
+                    </p>
+                )}
+                <div
+                    key={thread}
+                    className="assistant-composer mx-3 shrink-0 rounded-t-2xl border border-b-0 border-slate-200 bg-white"
+                >
                     <MentionInput
                         classes={classes}
                         isBusy={isBusy}
@@ -312,10 +390,13 @@ function Conversation({
                 </div>
             </div>
             <div
+                hidden={browsing}
                 className={
-                    picking && billing
-                        ? "contents"
-                        : "assistant-controls mx-3 mb-3 shrink-0 flex items-center justify-between gap-2 rounded-b-2xl border border-t-0 border-slate-200 bg-white px-1 pb-1"
+                    browsing
+                        ? "hidden"
+                        : picking && billing
+                          ? "contents"
+                          : "assistant-controls mx-3 mb-3 shrink-0 flex items-center justify-between gap-2 rounded-b-2xl border border-t-0 border-slate-200 bg-white px-1 pb-1"
                 }
             >
                 {billing ? (

@@ -6,6 +6,9 @@ import {
     type ModelMessage,
     type LanguageModel,
 } from "ai";
+import { LimitError } from "../projects/limits";
+import { chatIdentity } from "./history";
+import { startTurn, recordReply } from "./history-store";
 import { continuation } from "./conversation";
 import { MAX_OUTPUT } from "../billing/models";
 import { batch, clarification, type Change } from "./schema";
@@ -40,6 +43,7 @@ const Body = z
             .max(24)
             .optional(),
         model: z.string().max(200).optional(),
+        chat: chatIdentity.optional(),
         resume: z.string().max(96000).optional(),
     })
     .strict();
@@ -99,7 +103,7 @@ export async function chat(req: Request, model: LanguageModel = MODEL, accountId
         bytes += value.byteLength;
         if (bytes > MAX_SIZE) {
             await reader.cancel();
-            return refuse(413, "This diagram or chat is too large. Hide some elements or clear the chat.");
+            return refuse(413, "This diagram or chat is too large. Hide some elements or start a new chat.");
         }
         text += decoder.decode(value, { stream: true });
     }
@@ -117,6 +121,16 @@ export async function chat(req: Request, model: LanguageModel = MODEL, accountId
         .at(-1)!
         .parts.map((p) => p.text)
         .join("\n");
+    const key = body.data.chat;
+    if (key && accountId) {
+        try {
+            if (!(await startTurn(accountId, key, question, !!body.data.resume)))
+                return refuse(409, "This chat is no longer available. Reopen the project and try again.");
+        } catch (e) {
+            if (e instanceof LimitError) return refuse(422, e.message);
+            return refuse(503, "Couldn’t save your request. Try again.");
+        }
+    }
     const snapshot = restrictSnapshot(body.data.context, question);
     const tools = assistantTools(snapshot);
     // Small diagrams fit directly in the prompt. For large projects a compact
@@ -192,7 +206,7 @@ export async function chat(req: Request, model: LanguageModel = MODEL, accountId
             let followUp = "",
                 failures = 0,
                 priorTail = "";
-            let questionInput: unknown;
+            let questionInput: z.infer<typeof clarification> | undefined;
             let failure: string | undefined;
             try {
                 // The SDK handles normal multi-step lookups. Continue the same UI
@@ -352,7 +366,16 @@ export async function chat(req: Request, model: LanguageModel = MODEL, accountId
                     ? "This request needs more time. Continue from the last completed section."
                     : explain(e);
             }
-            if (req.signal.aborted) return;
+            if (req.signal.aborted) {
+                if (key && accountId && text)
+                    await recordReply(accountId, key, {
+                        answer: text,
+                        changes: [],
+                        question: null,
+                        complete: false,
+                    }).catch(() => false);
+                return;
+            }
             if (deadline.aborted && (text.trim() || staged.length) && !questionInput) {
                 resume = true;
                 failure = undefined;
@@ -385,6 +408,15 @@ export async function chat(req: Request, model: LanguageModel = MODEL, accountId
                             ? " Which field or other class should I use?"
                             : ""),
                 );
+            }
+            if (key && accountId) {
+                const saved = await recordReply(accountId, key, {
+                    answer: text,
+                    changes,
+                    question: questionInput ?? null,
+                    complete: !resume && (!failure || changes.length > 0),
+                }).catch(() => false);
+                if (!saved) append("\n\nThis reply couldn’t be saved to chat history. Copy it before leaving.");
             }
             if (open) writer.write({ type: "text-end", id: "answer" });
             if (failure && !changes.length) {

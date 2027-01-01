@@ -63,6 +63,8 @@
     .editor-assistant { right: 8px; bottom: 8px; width: min(394px, calc(100% - 16px)); height: min(630px, 86%); }
     .editor-assistant[data-expanded=true] { width: calc(100% - 16px); height: calc(100% - 16px); }
 }
+.editor-assistant .assistant-extras { padding: 4px 0; font-size: 12px; }
+.assistant-extras[aria-checked=true] > span:last-child { background: #6548df; }
 .assistant-log {
     background: radial-gradient(ellipse at top, #f3f1ff 0, transparent 58%), linear-gradient(180deg, #fafbff, white 88%);
     scrollbar-width: thin;

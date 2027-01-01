@@ -3,7 +3,8 @@ import type { PoolClient } from "pg";
 import { pool, verifiedSession } from "../accounts/server";
 import { checkCapacity, LimitError } from "./limits";
 import { documentBytes, lockOwner, storedBytes, workspaceUsage } from "./quota";
-import { galleryPage, galleryProject } from "./gallery";
+import { forkSource, galleryPage, galleryProject } from "./gallery";
+import { listChats, readChat } from "../assistant/history-store";
 import { transaction } from "../billing/store";
 import {
     projectCommand,
@@ -66,26 +67,75 @@ async function revision(db: PoolClient, p: Row) {
 }
 async function command(user: string, c: Exclude<ProjectCommand, { action: "publicRead" }>) {
     return transaction(async (db) => {
-        if (c.action === "create") {
+        if (c.action === "deleteChat") {
+            await db.query("DELETE FROM uml_chat_turn WHERE user_id=$1 AND project_id=$2 AND thread_id=$3", [
+                user,
+                c.id,
+                c.thread,
+            ]);
+            return reply({ ok: true });
+        }
+        if (c.action === "star") {
+            const project = await db.query(
+                "SELECT id FROM uml_project WHERE id=$1 AND listed AND deleted_at IS NULL FOR UPDATE",
+                [c.id],
+            );
+            if (!project.rowCount) return fail("This project is no longer public.", 404);
+            await db.query(
+                c.starred
+                    ? "INSERT INTO uml_project_star(project_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING"
+                    : "DELETE FROM uml_project_star WHERE project_id=$1 AND user_id=$2",
+                [c.id, user],
+            );
+            const count = await db.query("SELECT count(*)::int AS stars FROM uml_project_star WHERE project_id=$1", [
+                c.id,
+            ]);
+            return reply({ starred: c.starred, stars: count.rows[0].stars });
+        }
+        if (c.action === "create" || c.action === "fork") {
+            // Lock the published revision before the destination owner, in the same order as saves.
+            const source =
+                c.action === "fork"
+                    ? (
+                          await db.query<Row>(
+                              "SELECT id,snapshot,revision FROM uml_project WHERE id=$1 AND listed AND deleted_at IS NULL FOR SHARE",
+                              [c.id],
+                          )
+                      ).rows[0]
+                    : undefined;
+            if (c.action === "fork" && !source) return fail("This project is no longer public.", 404);
+            const clientId = source ? "fork:" + c.clientId : c.clientId;
             // Serializes owner creations; a retry/legacy import returns the first copy, never overwrites.
             await lockOwner(db, user);
             const existed = (
                 await db.query<Row>("SELECT *, 'owner' AS role FROM uml_project WHERE owner_id=$1 AND client_id=$2", [
                     user,
-                    c.clientId,
+                    clientId,
                 ])
             ).rows[0];
             if (existed)
                 return existed.deleted_at
                     ? fail("This project was previously deleted.", 409)
                     : reply(document(existed));
-            const data = JSON.stringify(c.snapshot);
+            if (c.action === "fork" && source?.revision !== c.revision)
+                return fail("This project changed. Refresh the gallery before forking it.", 409);
+            const data = JSON.stringify(c.action === "create" ? c.snapshot : source!.snapshot);
             const bytes = await documentBytes(db, c.name, c.description, data);
             checkCapacity(await workspaceUsage(user, db), bytes, !c.listed);
             const p = (
                 await db.query<Row>(
-                    "INSERT INTO uml_project(id,owner_id,client_id,name,description,snapshot,listed,storage_bytes) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *, 'owner' AS role",
-                    [randomUUID(), user, c.clientId, c.name, c.description, data, c.listed === true, bytes],
+                    "INSERT INTO uml_project(id,owner_id,client_id,name,description,snapshot,listed,storage_bytes,forked_from) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *, 'owner' AS role",
+                    [
+                        randomUUID(),
+                        user,
+                        clientId,
+                        c.name,
+                        c.description,
+                        data,
+                        c.listed === true,
+                        bytes,
+                        source?.id ?? null,
+                    ],
                 )
             ).rows[0]!;
             await revision(db, p);
@@ -233,26 +283,44 @@ export async function projects(req: Request) {
         if (req.method !== "GET") return fail("Method not allowed.", 405);
         const id = url.searchParams.get("id");
         if (url.searchParams.has("gallery")) {
+            const user = (await verifiedSession(req.headers))?.user.id ?? null;
+            const onlyStarred = url.searchParams.has("starred");
+            if (onlyStarred && !user) return fail("Sign in to see your starred projects.", 401);
             if (url.searchParams.has("id")) {
                 if (!id || !uuid.test(id)) return fail("Project not found.", 404);
-                const doc = await galleryProject(id);
+                const doc = await galleryProject(id, user);
                 return doc ? reply(doc) : fail("This project is no longer public.", 404);
             }
             const page = Number(url.searchParams.get("page") || 0);
             const q = (url.searchParams.get("q") ?? "").trim().replace(/^@/, "");
             if (!Number.isSafeInteger(page) || page < 0 || page > 1000000 || q.length > 100 || q.includes("\0"))
                 return fail("Invalid search.", 400);
-            return reply(await galleryPage(q, page, url.searchParams.get("sort") ?? "recent"));
+            return reply(await galleryPage(q, page, url.searchParams.get("sort") ?? "recent", user, onlyStarred));
         }
         const s = await verifiedSession(req.headers);
         if (!s) return fail("Sign in required.", 401);
+        if (url.searchParams.has("chats")) {
+            const thread = url.searchParams.get("thread");
+            const offset = Number(url.searchParams.get("offset") || 0);
+            if (
+                !id ||
+                !uuid.test(id) ||
+                (thread !== null && !uuid.test(thread)) ||
+                !Number.isSafeInteger(offset) ||
+                offset < 0
+            )
+                return fail("Invalid history request.", 400);
+            return reply(
+                thread ? await readChat(s.user.id, id, thread, offset) : await listChats(s.user.id, id, offset),
+            );
+        }
         if (url.searchParams.has("usage")) return reply(await workspaceUsage(s.user.id));
         if (!id) {
             const offset = Number(url.searchParams.get("offset") || 0);
             if (!Number.isSafeInteger(offset) || offset < 0) return fail("Invalid page.", 400);
             const list = (
                 await pool.query(
-                    "SELECT p.id,p.client_id,p.owner_id,p.name,p.description,p.revision,p.updated_at,p.listed," +
+                    `SELECT p.id,p.client_id,p.owner_id,p.name,p.description,p.revision,p.updated_at,p.listed,${forkSource} AS source,` +
                         storedBytes +
                         " AS bytes,(p.public_hash IS NOT NULL) AS published,CASE WHEN p.owner_id=$1 THEN 'owner' ELSE m.role END AS role,jsonb_array_length(p.snapshot->'diagram'->'nodes') AS classes,(SELECT count(*) FROM jsonb_array_elements(COALESCE(p.snapshot->'diagram'->'notes','[]'::jsonb)) n WHERE n->>'kind'='error')::int AS errors FROM uml_project p LEFT JOIN uml_project_member m ON m.project_id=p.id AND m.user_id=$1 WHERE (p.owner_id=$1 OR m.user_id=$1) AND p.deleted_at IS NULL ORDER BY p.updated_at DESC,p.id LIMIT 201 OFFSET $2",
                     [s.user.id, offset],
@@ -261,21 +329,20 @@ export async function projects(req: Request) {
             return reply({
                 usage: offset === 0 ? await workspaceUsage(s.user.id) : undefined,
                 hasMore: list.length > 200,
-                projects: list
-                    .slice(0, 200)
-                    .map((p) => ({
-                        id: p.id,
-                        listed: p.listed,
-                        bytes: Number(p.bytes),
-                        ...(p.role === "owner" ? { clientId: p.client_id, published: p.published } : {}),
-                        name: p.name,
-                        description: p.description,
-                        revision: p.revision,
-                        updated: new Date(p.updated_at).getTime(),
-                        role: p.role,
-                        classes: p.classes,
-                        errors: p.errors,
-                    })),
+                projects: list.slice(0, 200).map((p) => ({
+                    id: p.id,
+                    listed: p.listed,
+                    source: p.source,
+                    bytes: Number(p.bytes),
+                    ...(p.role === "owner" ? { clientId: p.client_id, published: p.published } : {}),
+                    name: p.name,
+                    description: p.description,
+                    revision: p.revision,
+                    updated: new Date(p.updated_at).getTime(),
+                    role: p.role,
+                    classes: p.classes,
+                    errors: p.errors,
+                })),
             });
         }
         if (!uuid.test(id)) return fail("Project not found.", 404);

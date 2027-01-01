@@ -13,7 +13,11 @@ export async function workspaceUsage(owner: string, db: Pick<PoolClient, "query"
             `SELECT
    COALESCE((SELECT plan FROM uml_billing_account WHERE user_id=$1 AND paid_start<=now() AND paid_end>now()),0) AS plan,
    (SELECT limit_bytes FROM uml_storage_override WHERE user_id=$1) AS custom,
-   COALESCE(sum(${storedBytes}),0) AS bytes,
+   COALESCE(sum(${storedBytes}),0) + (
+       SELECT coalesce(sum(t.storage_bytes),0) FROM uml_chat_turn t JOIN uml_project p ON p.id=t.project_id
+       WHERE t.user_id=$1 AND p.deleted_at IS NULL AND (p.owner_id=$1 OR EXISTS(
+           SELECT 1 FROM uml_project_member m WHERE m.project_id=p.id AND m.user_id=$1 AND m.role='editor'))
+   ) AS bytes,
    count(*) FILTER (WHERE NOT listed) AS private_count,
    count(*) FILTER (WHERE listed) AS public_count
    FROM uml_project WHERE owner_id=$1 AND deleted_at IS NULL`,

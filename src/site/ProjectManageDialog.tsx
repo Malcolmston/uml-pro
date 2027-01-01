@@ -65,7 +65,7 @@ export function ProjectManageDialog({
                     <h3 className="font-semibold">Project visibility</h3>
                     <p className="text-sm text-slate-600">
                         {listed
-                            ? "Public · Anyone can see the current diagram, notes, your username and future edits in the gallery."
+                            ? "Public · Anyone can see the current diagram, notes, your username and future edits in the gallery. Members can fork a copy."
                             : published
                               ? "Unlisted · Anyone with the link can read the diagram. This uses a private slot."
                               : "Private · Only you and invited collaborators have access."}
@@ -88,8 +88,8 @@ export function ProjectManageDialog({
                                 if (
                                     !confirm(
                                         listed
-                                            ? "Remove this project from the gallery and disable its sharing link? Invited collaborators keep access."
-                                            : "Publish your username, project details, current diagram, notes and future edits in the public gallery?",
+                                            ? "Remove this project from the gallery and disable its sharing link? Invited collaborators keep access. Existing forks remain independent."
+                                            : "Publish your username, project details, current diagram, notes and future edits in the public gallery? Members can keep independent forks.",
                                     )
                                 )
                                     return;

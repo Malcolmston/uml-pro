@@ -18,3 +18,10 @@ test("GitHub import accepts only supported public GitHub source file URLs",()=>{
  expect(()=>githubRawUrl("https://github.com.example.org/example/project/blob/main/Model.ts")).toThrow();
  expect(()=>githubRawUrl("https://github.com/example/project/blob/main/not-a-file.png")).toThrow();
 });
+test("fork commands require an explicit visibility choice and cannot inject another snapshot",()=>{
+ const fork={action:"fork",id:crypto.randomUUID(),clientId:crypto.randomUUID(),name:"Fork",description:"",revision:1,listed:false};
+ expect(projectCommand.safeParse(fork).success).toBe(true);
+ expect(projectCommand.safeParse({...fork,listed:undefined}).success).toBe(false);
+ expect(projectCommand.safeParse({...fork,snapshot:blankSnapshot}).success).toBe(false);
+ expect(projectCommand.safeParse({action:"star",id:fork.id,starred:true,userId:"someone"}).success).toBe(false);
+});

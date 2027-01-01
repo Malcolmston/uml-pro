@@ -7,11 +7,15 @@ import {
     faLayerGroup,
     faPlus,
     faMinus,
+    faStar,
 } from "@awesome.me/kit-ab2f5093a4/icons/classic/solid";
 import { DiagramPicture } from "@/components/DiagramPicture";
 import { Choice } from "@/components/ui/select";
 import { galleryDocument, galleryItems } from "@/projects/client";
 import type { GalleryItem, GalleryResult, GalleryDocument } from "@/projects/contracts";
+import { GalleryActions } from "./GalleryActions";
+import { ProjectError } from "@/projects/client";
+import { signInPath } from "./post-signin";
 import { Header } from "./Header";
 import { Page } from "./Page";
 import "./gallery.css";
@@ -116,6 +120,7 @@ function Summary({ project: p }: { project: GalleryItem | GalleryDocument }) {
     );
 }
 function Library() {
+    const starred = new URLSearchParams(location.search).has("starred");
     const [q, setQ] = useState(""),
         [sort, setSort] = useState("recent"),
         [page, setPage] = useState(0);
@@ -128,12 +133,15 @@ function Library() {
         setData(undefined);
         const timer = setTimeout(
             () =>
-                galleryItems(q, page, sort, ctrl.signal)
+                galleryItems(q, page, sort, ctrl.signal, starred)
                     .then((r) => {
                         if (!ctrl.signal.aborted) setData(r);
                     })
-                    .catch(() => {
-                        if (!ctrl.signal.aborted) setFailed(true);
+                    .catch((e) => {
+                        if (ctrl.signal.aborted) return;
+                        if (e instanceof ProjectError && e.status === 401)
+                            location.assign(signInPath("/gallery?starred"));
+                        else setFailed(true);
                     }),
             q ? 240 : 0,
         );
@@ -141,13 +149,17 @@ function Library() {
             ctrl.abort();
             clearTimeout(timer);
         };
-    }, [q, page, sort, attempt]);
+    }, [q, page, sort, attempt, starred]);
     return (
         <main className="gallery-wrap">
             <section className="gallery-banner">
                 <div>
-                    <h1>Project gallery</h1>
-                    <p>Explore public diagrams shared by the UML Pro community.</p>
+                    <h1>{starred ? "Starred projects" : "Project gallery"}</h1>
+                    <p>
+                        {starred
+                            ? "Your personal collection of public diagrams."
+                            : "Explore public diagrams shared by the UML Pro community."}
+                    </p>
                 </div>
                 <Artwork />
             </section>
@@ -166,6 +178,13 @@ function Library() {
                         }}
                     />
                 </label>
+                <a
+                    href={starred ? "/gallery" : "/gallery?starred"}
+                    className="gallery-filter"
+                    aria-current={starred ? "page" : undefined}
+                >
+                    <FontAwesomeIcon icon={faStar} /> {starred ? "All projects" : "Starred"}
+                </a>
                 <Choice
                     aria-label="Sort gallery"
                     value={sort}
@@ -176,6 +195,7 @@ function Library() {
                     className="h-11 w-auto rounded-xl bg-white px-4"
                 >
                     <option value="recent">Recently updated</option>
+                    <option value="stars">Most starred</option>
                     <option value="classes">Most classes</option>
                 </Choice>
             </div>
@@ -190,8 +210,8 @@ function Library() {
             ) : data.items.length ? (
                 <ul className="gallery-list">
                     {data.items.map((item) => (
-                        <li key={item.id}>
-                            <a href={"/gallery?id=" + item.id} className="gallery-card">
+                        <li key={item.id} className="gallery-card">
+                            <a href={"/gallery?id=" + item.id} className="gallery-open">
                                 <Preview item={item} />
                                 <div className="gallery-copy">
                                     <h2>{item.name}</h2>
@@ -202,13 +222,39 @@ function Library() {
                                     <Summary project={item} />
                                 </div>
                             </a>
+                            <GalleryActions
+                                project={item}
+                                onStar={(state) => {
+                                    if (starred && !state.starred) {
+                                        if (data.items.length === 1 && page > 0) setPage(page - 1);
+                                        else setAttempt((v) => v + 1);
+                                    } else
+                                        setData(
+                                            (prev) =>
+                                                prev && {
+                                                    ...prev,
+                                                    items: prev.items.map((it) =>
+                                                        it.id === item.id ? { ...it, ...state } : it,
+                                                    ),
+                                                },
+                                        );
+                                }}
+                            />
                         </li>
                     ))}
                 </ul>
             ) : (
                 <div className="gallery-empty">
                     <FontAwesomeIcon icon={faLayerGroup} />
-                    <h2>{q ? "No matching projects" : page ? "No more projects" : "Share the first project"}</h2>
+                    <h2>
+                        {q
+                            ? "No matching projects"
+                            : page
+                              ? "No more projects"
+                              : starred
+                                ? "No stars yet"
+                                : "Share the first project"}
+                    </h2>
                     {q ? (
                         <>
                             <p>Try another project name or username.</p>
@@ -220,6 +266,13 @@ function Library() {
                             >
                                 Clear search
                             </button>
+                        </>
+                    ) : starred && !page ? (
+                        <>
+                            <p>Star a public diagram to find it here.</p>
+                            <a className="site-button site-button-primary" href="/gallery">
+                                Explore projects
+                            </a>
                         </>
                     ) : (
                         !page && (
@@ -289,21 +342,29 @@ function PublicProject({ id }: { id: string }) {
                         <div>
                             <h1>{doc.name}</h1>
                             <Summary project={doc} />
+                            {doc.source && (
+                                <a href={"/gallery?id=" + doc.source.id} className="gallery-back mt-2">
+                                    Forked from {author(doc.source.author)} / {doc.source.name}
+                                </a>
+                            )}
                         </div>
-                        <button
-                            className="site-button site-button-outline"
-                            onClick={async () => {
-                                try {
-                                    await navigator.clipboard.writeText(location.origin + "/gallery?id=" + id);
-                                    setCopied("Link copied");
-                                } catch {
-                                    setCopied("Copy the URL in your address bar");
-                                }
-                            }}
-                        >
-                            <FontAwesomeIcon icon={faLink} />
-                            {copied || "Copy link"}
-                        </button>
+                        <div className="gallery-detail-buttons">
+                            <GalleryActions project={doc} onStar={(state) => setDoc({ ...doc, ...state })} />
+                            <button
+                                className="site-button site-button-outline"
+                                onClick={async () => {
+                                    try {
+                                        await navigator.clipboard.writeText(location.origin + "/gallery?id=" + id);
+                                        setCopied("Link copied");
+                                    } catch {
+                                        setCopied("Copy the URL in your address bar");
+                                    }
+                                }}
+                            >
+                                <FontAwesomeIcon icon={faLink} />
+                                {copied || "Copy link"}
+                            </button>
+                        </div>
                     </div>
                     {doc.description && <p className="gallery-description">{doc.description}</p>}
                     <section className="gallery-frame" aria-label="Read-only diagram">

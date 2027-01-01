@@ -9,6 +9,7 @@ test("only app-owned destinations are accepted", () => {
     for (const next of ["https://evil.example", "//evil.example", "/signout", "/dashboard/evil", "/dashboard\\evil.example"]) {
         expect(postSignInPath("?" + new URLSearchParams({ next }))).toBe("/dashboard");
     }
+    expect(postSignInPath("?next=%2Fgallery%3Fid%3Dabc")).toBe("/gallery?id=abc");
     const next = "/editor?project=abc#details";
     expect(postSignInPath("?" + new URLSearchParams({ next }))).toBe(next);
     expect(postSignInPath(new URL(signupPath(next), "https://www.umlpro.app").search)).toBe(next);

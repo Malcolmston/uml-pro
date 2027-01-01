@@ -31,7 +31,16 @@ export function ProjectCard({ project: p, onEdit, onCopy, onDelete, onManage, bu
                     {p.listed ? " · Public" : p.role === "owner" ? (p.published ? " · Unlisted" : " · Private") : ""}
                     {p.bytes !== undefined && " · " + formatBytes(p.bytes)}
                     {p.errors > 0 && <span className="text-red-700"> · {p.errors} errors</span>}
-                    <br />
+                    {p.source && (
+                        <a
+                            className="block truncate text-violet-700 hover:underline"
+                            href={"/gallery?id=" + p.source.id}
+                        >
+                            Forked from {p.source.author && `@${p.source.author}/`}
+                            {p.source.name}
+                        </a>
+                    )}
+                    {!p.source && <br />}
                     Changed {new Date(p.updated).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
                 </p>
                 <div className="flex flex-wrap gap-1">

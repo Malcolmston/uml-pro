@@ -110,7 +110,7 @@ export function AssistantWelcome({
                 ))}
             </div>
             <p className="text-center text-xs leading-4 text-slate-500">
-                Right-click elements to hide them from AI. Changing access clears this chat.
+                Chats are saved privately. Right-click to hide elements from AI. Changing access starts a new chat.
             </p>
         </div>
     );

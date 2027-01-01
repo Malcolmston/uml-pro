@@ -27,6 +27,9 @@ const title=z.string().trim().min(1).max(80),description=z.string().trim().max(2
 export const publicToken=z.string().regex(/^[a-zA-Z0-9_-]{43}$/);
 export const projectCommand=z.discriminatedUnion("action",[
  z.object({action:z.literal("create"),clientId:z.string().regex(/^[a-zA-Z0-9-]{1,80}$/),name:title,description,snapshot:snapshotSchema,listed:z.boolean().optional()}),
+ z.object({action:z.literal("deleteChat"),id:projectId,thread:z.uuid()}).strict(),
+ z.object({action:z.literal("star"),id:projectId,starred:z.boolean()}).strict(),
+ z.object({action:z.literal("fork"),id:projectId,revision,clientId:z.uuid(),name:title,description,listed:z.boolean()}).strict(),
  z.object({action:z.literal("save"),id:projectId,revision,snapshot:snapshotSchema}),
  z.object({action:z.literal("rename"),id:projectId,revision,name:title,description}),
  z.object({action:z.literal("delete"),id:projectId,revision}),
@@ -41,12 +44,15 @@ export const projectCommand=z.discriminatedUnion("action",[
 ]);
 export type ProjectCommand=z.infer<typeof projectCommand>;
 export type Role="owner"|"editor"|"viewer";
-export type CloudProject={id:string;clientId?:string;name:string;description:string;updated:number;revision:number;role:Role;classes:number;errors:number;published?:boolean;listed?:boolean;bytes?:number};
+export type CloudProject={id:string;clientId?:string;name:string;description:string;updated:number;revision:number;role:Role;classes:number;errors:number;published?:boolean;listed?:boolean;bytes?:number;source?:ForkSource|null};
 export type ProjectDocument=CloudProject&{snapshot:Saved};
 export type Version={revision:number;name:string;createdAt:string};
 export type Collaborator={username:string;role:"viewer"|"editor"};
 export const canEdit=(role:Role)=>role==="owner"||role==="editor";
 
-export type GalleryItem={id:string;name:string;description:string;author:string|null;updated:number;classes:number;relationships:number;preview:{id:string;fields:string[]}[];edges:[number,number][]};
+export type StarState = { stars: number; starred: boolean };
+export type ForkSource = { id: string; name: string; author: string | null };
+export type GalleryProject = StarState & {source:ForkSource|null;forks:number;revision:number;id:string;name:string;description:string;author:string|null;updated:number;classes:number;relationships:number};
+export type GalleryItem=GalleryProject & {preview:{id:string;fields:string[]}[];edges:[number,number][]};
 export type GalleryResult={items:GalleryItem[];hasMore:boolean};
-export type GalleryDocument=Pick<GalleryItem,"id"|"name"|"description"|"author"|"updated"|"classes"|"relationships">&{snapshot:Saved};
+export type GalleryDocument=GalleryProject&{snapshot:Saved};
