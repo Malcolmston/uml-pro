@@ -357,20 +357,46 @@ export async function chat(req: Request, model: LanguageModel = MODEL, accountId
                 resume = true;
                 failure = undefined;
             }
-            if (failure && staged.length) append("\n\nThis preview is partial. " + failure);
-            else if (!resume && staged.length && !text.trim())
-                append(`I drafted ${staged.length} diagram ${staged.length === 1 ? "change" : "changes"} for review.`);
+            // Filter after continuation so one unsupported link never ends a batch
+            // early or invalidates a proposal in an already-open editor.
+            const selfLinks: string[] = [];
+            const changes = staged.filter((change) => {
+                if (change.action !== "addLink" || change.from !== change.to) return true;
+                selfLinks.push(change.from);
+                return false;
+            });
+            if (failure && changes.length) append("\n\nThis preview is partial. " + failure);
+            else if (!resume && changes.length && !text.trim())
+                append(
+                    body.data.resume
+                        ? "The combined proposal is ready for review."
+                        : `I drafted ${changes.length} diagram ${changes.length === 1 ? "change" : "changes"} for review.`,
+                );
+            if (selfLinks.length) {
+                const names = [...new Set(selfLinks)];
+                const targets = names.slice(0, 5).join(", ") + (names.length > 5 ? " and others" : "");
+                append(
+                    (text.trim() ? "\n\n" : "") +
+                        (selfLinks.length === 1
+                            ? `I skipped a link from ${targets} to itself.`
+                            : `I skipped ${selfLinks.length} self-links involving ${targets}.`) +
+                        " The editor uses fields for recursive relationships." +
+                        (!changes.length && !resume && !questionInput && !failure && !body.data.resume
+                            ? " Which field or other class should I use?"
+                            : ""),
+                );
+            }
             if (open) writer.write({ type: "text-end", id: "answer" });
-            if (failure && !staged.length) {
+            if (failure && !changes.length) {
                 writer.write({ type: "error", errorText: failure });
                 return;
             }
-            if (staged.length)
+            if (changes.length)
                 writer.write({
                     type: "tool-input-available",
                     toolName: "propose_changes",
                     toolCallId: "diagram-" + crypto.randomUUID(),
-                    input: { changes: staged },
+                    input: { changes },
                 });
             if (questionInput)
                 writer.write({

@@ -206,3 +206,37 @@ test("when tools repeatedly produce nothing, the final attempt answers directly"
     expect(response).toContain("Customer owns the shopping cart.");
     expect(model.doStreamCalls.at(-1)?.tools?.length ?? 0).toBe(0);
 });
+
+test("a self-link in an early batch does not block the rest of the build or reach older editors", async () => {
+    const classes = Array.from({ length: 43 }, (_, i) => ({ action: "addClass", name: "Part" + i, kind: "class" }));
+    const links = Array.from({ length: 42 }, (_, i) => ({
+        action: "addLink",
+        type: "association",
+        from: "Part" + i,
+        to: "Part" + (i === 14 ? i : i + 1),
+    }));
+    const model = sequence([
+        { tool: "propose_changes", input: { changes: classes, more: true } },
+        { tool: "propose_changes", input: { changes: links.slice(0, 20), more: true } },
+        { tool: "propose_changes", input: { changes: links.slice(20), more: false } },
+    ]);
+    const response = await (await ask(chatBody, model)).text();
+    expect(model.doStreamCalls).toHaveLength(3);
+    expect(response).toContain("84 diagram changes");
+    expect(response).toContain("skipped a link from Part14 to itself");
+    const proposals = response.split("\n").filter((line) => line.includes('"type":"tool-input-available"'));
+    expect(proposals).toHaveLength(1);
+    const { input } = JSON.parse(proposals[0]!.slice(6));
+    expect(input.changes).toEqual([...classes, ...links.filter((l) => l.from !== l.to)]);
+});
+
+test("a self-link alone gives the user a next step without offering an empty Apply", async () => {
+    const link = { action: "addLink", from: "Folder", to: "Folder", type: "composition" };
+    const model = sequence([{ tool: "propose_changes", input: { changes: [link] } }]);
+    const response = await (await ask(chatBody, model)).text();
+    expect(response).toContain("Folder");
+    expect(response).toContain("Which field or other class");
+    expect(response).not.toContain("tool-input-available");
+    expect(response).not.toContain("for review");
+    expect(response).toContain('"finishReason":"stop"');
+});

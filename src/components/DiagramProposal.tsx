@@ -10,12 +10,14 @@ export function DiagramProposal({
     current,
     extras,
     onApply,
+    onRetry,
 }: {
     input: unknown;
     base: Saved;
     current: Saved;
     extras: boolean;
     onApply: (next: Saved) => void;
+    onRetry?: () => void;
 }) {
     const [preview, setPreview] = useState(false);
     const [decision, setDecision] = useState("");
@@ -30,9 +32,14 @@ export function DiagramProposal({
         return <p className="text-sm">The diagram changed. Ask for an updated proposal.</p>;
     if (!review.saved)
         return (
-            <p role="alert" className="text-sm text-red-700">
-                {review.error} No changes applied.
-            </p>
+            <div role="alert" className="grid gap-2 text-sm text-red-700">
+                <p>{review.error} No changes applied.</p>
+                {onRetry && (
+                    <Button size="sm" variant="outline" onClick={onRetry}>
+                        Regenerate proposal
+                    </Button>
+                )}
+            </div>
         );
     return (
         <div className="grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
@@ -54,6 +61,18 @@ export function DiagramProposal({
             >
                 <DiagramPicture {...review.saved} className={preview ? "max-w-none" : "h-full max-h-32 w-full"} />
             </div>
+            {review.skipped.length > 0 && (
+                <details open={review.skipped.length <= 3} className="rounded-lg bg-amber-50 p-2 text-amber-950">
+                    <summary className="cursor-pointer font-medium">
+                        Skipped {review.skipped.length} {review.skipped.length === 1 ? "link" : "links"}
+                    </summary>
+                    <ul className="mt-1 grid gap-1 text-xs">
+                        {review.skipped.map((reason, i) => (
+                            <li key={i}>{reason}</li>
+                        ))}
+                    </ul>
+                </details>
+            )}
             <details open={review.steps.length <= 3}>
                 <summary className="cursor-pointer font-medium">
                     Review {review.steps.length} {review.steps.length === 1 ? "change" : "changes"}
@@ -90,7 +109,7 @@ export function DiagramProposal({
                         setDecision("Applied to diagram · Undo available in Tools");
                     }}
                 >
-                    Apply changes
+                    {review.skipped.length ? "Apply valid changes" : "Apply changes"}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setDecision("Proposal dismissed")}>
                     Dismiss

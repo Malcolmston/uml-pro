@@ -251,6 +251,7 @@ function Conversation({
                                                 input={p.input}
                                                 extras={extras}
                                                 onApply={onApply}
+                                                onRetry={canSend ? () => void regenerate() : undefined}
                                             />
                                         ) : null;
                                     if ("state" in p && p.state === "output-error")

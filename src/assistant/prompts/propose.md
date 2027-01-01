@@ -8,5 +8,5 @@ Changes run in order, so a later one can use a class that an earlier one added, 
 - "package" and "host" as an empty string take a class out of its package or host.
 - Renaming a class with "newName" also updates every type, link and note that mentions it.
 - moveClass: x and y are where the top left corner goes, in pixels as in inspect_layout. Leave at least 40 pixels between boxes. Only move classes when the person asks about the layout.
-- Links go from the child or owner to the parent or part.
+- Links go from the child or owner to the parent or part. Both endpoints must already exist and must be different. Never link a class to itself or duplicate a class to work around this. Model recursive relationships with a typed field, for example a Folder can have children of type List<Folder>.
 - addNote with the kind "error" flags a class that has a problem; delete the note once the problem is fixed.

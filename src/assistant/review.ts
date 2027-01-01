@@ -45,9 +45,12 @@ export function reviewProposal(before: Saved, input: unknown, includeExtras: boo
     const baseline = protectedData(before);
     let saved = before;
     const steps: Step[] = [];
+    const skipped: string[] = [];
     const moving = new Set<string>();
     const added = new Map<string, string>();
     for (const change of parsed.data.changes) {
+        if (change.action === "addLink" && (hiddenIds.has(change.from) || hiddenIds.has(change.to)))
+            return { error: "Cannot link a hidden component." };
         if (change.action === "moveClass" && hiddenIds.has(change.name))
             return { error: "Cannot move a hidden component." };
         if (change.action === "addNote" && change.on && hiddenIds.has(change.on))
@@ -75,31 +78,31 @@ export function reviewProposal(before: Saved, input: unknown, includeExtras: boo
                 return { error: "That component name is already in use." };
             if (moving.delete(change.name)) moving.add(change.newName);
             added.delete(change.name.toLowerCase());
-        } else if (
-            change.action === "addLink" &&
-            saved.diagram.links.some(
-                (l) =>
-                    !l.hiddenFromAI &&
-                    !hiddenIds.has(l.from) &&
-                    !hiddenIds.has(l.to) &&
-                    l.from === change.from &&
-                    l.to === change.to &&
-                    l.type === change.type &&
-                    l.label === change.label,
-            )
-        )
-            continue;
+        } else if (change.action === "addLink") {
+            const existing = saved.diagram.links.find(
+                (l) => l.from === change.from && l.to === change.to && l.type === change.type,
+            );
+            if (existing?.hiddenFromAI) return { error: "Cannot change a hidden link." };
+            if (existing && existing.label === change.label) continue;
+        }
         const result = applyChanges(saved, [change]);
         const step = result.steps[0]!;
+        // A rejected connector adds nothing. Keep reviewing the remaining
+        // operations, but never bypass exclusions, failed edits or deletions.
+        if (step.error && change.action === "addLink") {
+            skipped.push(`${change.from} → ${change.to} (${change.type}). ${step.error}`);
+            continue;
+        }
         if (step.error) return { error: step.error };
         saved = result.saved;
         if (protectedData(saved) !== baseline)
             return { error: "This edit would affect data excluded from the assistant." };
         steps.push(step);
     }
-    if (!steps.length) return { error: "These connections are already in the diagram." };
+    if (!steps.length)
+        return { error: skipped.length ? skipped.join(" ") : "These connections are already in the diagram." };
     saved = spaceComponents(saved, moving, steps);
     if (!snapshotSchema.safeParse(saved).success)
         return { error: "The proposed diagram exceeds project limits or contains invalid references." };
-    return { saved, steps };
+    return { saved, steps, skipped };
 }

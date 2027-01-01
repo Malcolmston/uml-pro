@@ -120,3 +120,37 @@ test("a repeated component or connector is shown only once, with separate positi
     expect(b!.y).toBeGreaterThanOrEqual(a!.y + a!.height);
     expect(reviewProposal(start, { changes: [widget, { ...widget, name: "widget" }] }, false).saved).toBeUndefined();
 });
+
+test("an unsupported self-link in an 85-change draft leaves 84 reviewable edits", () => {
+    const start: Saved = { diagram: { nodes: [], hosts: [], links: [], notes: [] }, offsets: {} };
+    const classes = Array.from({ length: 43 }, (_, i) => ({ action: "addClass", name: "Part" + i, kind: "class" }));
+    const links = Array.from({ length: 42 }, (_, i) => ({
+        action: "addLink",
+        type: "association",
+        from: "Part" + i,
+        to: "Part" + (i === 14 ? i : i + 1),
+    }));
+    const result = reviewProposal(start, { changes: [...classes, ...links] }, false);
+    expect(result.steps).toHaveLength(84);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.skipped?.[0]).toContain("Part14 → Part14");
+    const diagram = snapshotSchema.parse(result.saved).diagram;
+    expect(diagram.nodes).toHaveLength(43);
+    expect(diagram.links).toHaveLength(41);
+    expect(diagram.links.every((l) => l.from !== l.to)).toBe(true);
+    expect(diagram.links.at(-1)?.to).toBe("Part42");
+    expect(start.diagram.nodes).toHaveLength(0);
+});
+
+test("rejected connectors can be skipped without allowing empty, destructive or hidden edits", () => {
+    const rejected = { action: "addLink", from: "Order", to: "Missing", type: "association" };
+    const add = { action: "addClass", name: "Receipt", kind: "class" };
+    const review = (changes: unknown[]) => reviewProposal(hidden, { changes }, true);
+    expect(review([rejected]).saved).toBeUndefined();
+    expect(review([rejected]).error).toContain("Missing");
+    expect(review([rejected, add]).saved?.diagram.nodes.at(-1)?.id).toBe("Receipt");
+    expect(review([add, rejected, { ...rejected, to: "Item" }]).saved).toBeUndefined();
+    expect(review([add, rejected, { ...rejected, to: "Status" }]).saved).toBeUndefined();
+    expect(review([add, rejected, { ...rejected, to: "Status", action: "deleteLink" }]).saved).toBeUndefined();
+    expect(review([add, rejected, { ...rejected, action: "deleteLink" }]).saved).toBeUndefined();
+});
