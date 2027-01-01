@@ -15,8 +15,9 @@ export function ChatText({ text, classes }: { text: string; classes: string[] })
     const mentioned = mentionsIn(text, classes).map((n) => `@${n}`).sort((a, b) => b.length - a.length);
 
     const inline = (part: string) => {
-        const pieces = part.split(/(`[^`\n]+`|@[\p{L}\p{N}_$]+)/gu);
+        const pieces = part.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|@[\p{L}\p{N}_$]+)/gu);
         return pieces.map((piece, i) => {
+            if (piece.startsWith("**") && piece.endsWith("**")) return <strong key={i} className="font-semibold">{piece.slice(2,-2)}</strong>;
             if (/^`[^`]+`$/.test(piece)) return <code key={i} className="rounded bg-black/5 px-1 font-mono text-[13px]">{piece.slice(1, -1)}</code>;
             return mentioned.includes(piece) ? <strong key={i} className="font-semibold text-violet-700">{piece}</strong> : piece;
         });

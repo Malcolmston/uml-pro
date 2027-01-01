@@ -1,12 +1,12 @@
 import { tool, type InferUITools, type UIMessage } from "ai";
 import { z } from "zod";
 import { fileNameOf, generateCode } from "@/lib/languages";
-import { clarification, proposal } from "./schema";
+import { clarification, batch } from "./schema";
 import { layout } from "@/lib/layout";
 import type { Snapshot } from "./scope";
 
-const name = z.string().min(1).max(200);
-const page = z.object({ offset: z.number().int().min(0).max(1000).default(0) }).strict();
+const name = z.string().min(1).max(256);
+const page = z.object({ offset: z.number().int().min(0).max(1500).default(0) }).strict();
 const languages = z.enum([
     "java",
     "kotlin",
@@ -21,16 +21,16 @@ const languages = z.enum([
     "php",
     "ruby",
 ]);
-export const MAX_TOOL_BYTES = 16_000;
+export const MAX_TOOL_BYTES = 64_000;
 export function makeReadTools(snapshot: Snapshot) {
     let bytes = MAX_TOOL_BYTES,
         calls = 0;
     const { diagram } = snapshot;
     const result = (data: unknown) => {
-        if (++calls > 12) return { error: "Tool call limit reached." };
+        if (++calls > 64) return { error: "Tool call limit reached." };
         const json = JSON.stringify(data);
         const size = new TextEncoder().encode(json).length;
-        if (size > 8_000 || size > bytes)
+        if (size > 24_000 || size > bytes)
             return { error: "Result is too large for this request. Try a smaller lookup." };
         bytes -= size;
         return data;
@@ -110,10 +110,14 @@ export function assistantTools(snapshot: Snapshot) {
         }),
         propose_changes: tool({
             description:
-                "Propose one ordered batch of UML diagram edits for user review. Use a stereotype for custom elements.",
-            inputSchema: proposal,
+                "Propose ordered UML edits for user review. For large designs set more=true to continue with the next batch. Use a stereotype for custom elements.",
+            inputSchema: batch,
             strict: false,
         }),
     };
 }
-export type ChatMessage = UIMessage<{ label?: string }, never, InferUITools<ReturnType<typeof assistantTools>>>;
+export type ChatMessage = UIMessage<
+    { label?: string },
+    { progress: string },
+    InferUITools<ReturnType<typeof assistantTools>>
+>;

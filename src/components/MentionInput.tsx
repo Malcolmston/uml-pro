@@ -56,7 +56,7 @@ export function MentionInput({ classes, isBusy, disabled, onSend, onStop }: Prop
     };
 
     return (
-        <form onSubmit={(e) => { e.preventDefault(); send(); }} className="relative flex items-end gap-2 p-3">
+        <form onSubmit={(e) => { e.preventDefault(); send(); }} className="relative flex items-start gap-2 px-3 pt-3">
             {found.length > 0 && (
                 <ul id="mentions" role="listbox" aria-label="Classes" className="absolute inset-x-3 bottom-full mb-1 rounded-md border bg-background p-1 shadow-lg">
                     {found.map((name, i) => (
@@ -66,13 +66,13 @@ export function MentionInput({ classes, isBusy, disabled, onSend, onStop }: Prop
                     ))}
                 </ul>
             )}
-            <Textarea ref={ref} aria-label="Message" value={text} rows={1} maxLength={4000} placeholder="Ask, or type @ to pick a class" className="max-h-40 min-h-9"
+            <Textarea ref={ref} aria-label="Message" value={text} rows={2} placeholder="Describe your diagram or ask a question…" className="max-h-[min(22dvh,180px)] min-h-12 resize-none border-0 p-0 shadow-none focus-visible:ring-0"
                 role="combobox" aria-expanded={found.length > 0} aria-controls="mentions" aria-activedescendant={found.length ? `mention-${at}` : undefined}
                 onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setActive(0); setIsClosed(false); }}
                 onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKeyDown} />
             {isBusy
                 ? <Button type="button" size="icon" variant="outline" aria-label="Stop" title="Stop" onClick={onStop}><FontAwesomeIcon icon={faStop} /></Button>
-                : <Button type="submit" size="icon" aria-label="Send" title="Send" disabled={disabled||!text.trim()} className="bg-violet-600 hover:bg-violet-700"><FontAwesomeIcon icon={faPaperPlaneTop} /></Button>}
+                : <Button type="submit" size="icon" aria-label="Send" title="Send" disabled={disabled||!text.trim()} className="rounded-xl bg-[#6548df] hover:bg-violet-700"><FontAwesomeIcon icon={faPaperPlaneTop} /></Button>}
         </form>
     );
 }

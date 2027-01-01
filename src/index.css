@@ -48,8 +48,8 @@
     z-index: 20;
     right: 18px;
     bottom: 48px;
-    width: min(394px, calc(100% - 36px));
-    height: min(604px, calc(100% - 66px));
+    width: min(420px, calc(100% - 36px));
+    height: min(690px, calc(100% - 66px));
     overflow: hidden;
     border: 1px solid var(--editor-line);
     border-radius: 18px;
@@ -60,6 +60,25 @@
     height: calc(100% - 66px);
 }
 @media(max-width:767px), (max-height:520px) {
-    .editor-assistant { right: 8px; bottom: 8px; width: min(394px, calc(100% - 16px)); height: min(570px, 78%); }
+    .editor-assistant { right: 8px; bottom: 8px; width: min(394px, calc(100% - 16px)); height: min(630px, 86%); }
     .editor-assistant[data-expanded=true] { width: calc(100% - 16px); height: calc(100% - 16px); }
+}
+.assistant-log {
+    background: radial-gradient(ellipse at top, #f3f1ff 0, transparent 58%), linear-gradient(180deg, #fafbff, white 88%);
+    scrollbar-width: thin;
+    scrollbar-color: #dad6f0 transparent;
+}
+.assistant-composer textarea { line-height: 1.4; }
+.editor-assistant:has(.assistant-composer:focus-within) :is(.assistant-composer, .assistant-controls) { border-color: #927cef; }
+@media (max-width: 400px), (max-height: 760px) {
+    .assistant-welcome { gap: 11px; }
+    .assistant-welcome svg[viewBox="0 0 224 82"] { height: 48px; }
+    .assistant-welcome h3 { font-size: 19px; }
+    .assistant-welcome button { font-size: 12px; padding: 6px; }
+    .assistant-composer textarea { min-height: 36px; }
+}
+@media (max-height: 480px) {
+    .editor-assistant { height: calc(100% - 16px); }
+    .editor-assistant header { padding-block: 4px; }
+    .editor-assistant > div:last-child { margin-bottom: 3px; }
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { reviewProposal } from "@/assistant/review";
 import type { Saved } from "@/lib/saved";
+import { DiagramPicture } from "./DiagramPicture";
 import { Button } from "./ui/button";
 
 export function DiagramProposal({
@@ -16,6 +17,7 @@ export function DiagramProposal({
     extras: boolean;
     onApply: (next: Saved) => void;
 }) {
+    const [preview, setPreview] = useState(false);
     const [decision, setDecision] = useState("");
     const review = useMemo(() => reviewProposal(base, input, extras), [base, input, extras]);
     if (decision)
@@ -33,24 +35,56 @@ export function DiagramProposal({
             </p>
         );
     return (
-        <div className="grid gap-3 rounded-xl border bg-white p-3 text-sm">
-            <h3 className="font-semibold">Review diagram changes</h3>
-            {review.steps.map((step, i) => (
-                <div key={i}>
-                    <p className={step.tone === "delete" ? "font-medium text-red-700" : "font-medium"}>{step.title}</p>
-                    {step.lines.map((l, j) => (
-                        <p
-                            key={j}
-                            className={`font-mono text-xs ${l.sign === "+" ? "text-emerald-700" : "text-red-700"}`}
-                        >
-                            {l.sign} {l.text}
-                        </p>
+        <div className="grid min-w-0 gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
+            <div className="flex items-center justify-between">
+                <h3 className="font-semibold">Diagram preview</h3>
+                <button
+                    className="text-xs font-medium text-violet-700 hover:underline"
+                    aria-pressed={preview}
+                    onClick={() => setPreview((v) => !v)}
+                >
+                    {preview ? "Fit to panel" : "Actual size"}
+                </button>
+            </div>
+            <div
+                aria-label="Diagram preview"
+                role="region"
+                tabIndex={0}
+                className={`diagram-grid min-w-0 rounded-lg border border-slate-100 p-3 ${preview ? "h-[min(42dvh,360px)] overflow-auto" : "grid h-40 place-items-center overflow-hidden"}`}
+            >
+                <DiagramPicture {...review.saved} className={preview ? "max-w-none" : "h-full max-h-32 w-full"} />
+            </div>
+            <details open={review.steps.length <= 3}>
+                <summary className="cursor-pointer font-medium">
+                    Review {review.steps.length} {review.steps.length === 1 ? "change" : "changes"}
+                    {review.steps.some((s) => s.tone === "delete") && (
+                        <span className="ml-2 text-xs text-red-700">
+                            {review.steps.filter((s) => s.tone === "delete").length} to delete
+                        </span>
+                    )}
+                </summary>
+                <div className="mt-2 grid gap-2">
+                    {review.steps.map((step, i) => (
+                        <div key={i}>
+                            <p className={step.tone === "delete" ? "font-medium text-red-700" : "font-medium"}>
+                                {step.title}
+                            </p>
+                            {step.lines.map((l, j) => (
+                                <p
+                                    key={j}
+                                    className={`font-mono text-xs ${l.sign === "+" ? "text-emerald-700" : "text-red-700"}`}
+                                >
+                                    {l.sign} {l.text}
+                                </p>
+                            ))}
+                        </div>
                     ))}
                 </div>
-            ))}
+            </details>
             <div className="flex gap-2">
                 <Button
                     size="sm"
+                    className="flex-1 rounded-lg"
                     onClick={() => {
                         onApply(review.saved);
                         setDecision("Applied to diagram · Undo available in Tools");

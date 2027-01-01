@@ -32,6 +32,7 @@ export function parseModels(data: unknown): ModelOption[] {
                     id,
                     name: name ?? id,
                     contextWindow: r.data.context_window ?? undefined,
+                    maxOutput: r.data.max_tokens ?? undefined,
                     reasoning: r.data.tags.includes("reasoning"),
                     input: pricing.input,
                     output: pricing.output,
@@ -50,10 +51,10 @@ export async function modelsFor(plan: Plan) {
     }
     return cache.models.filter((m) => eligible(m, plan));
 }
-// Conservative reservation: four bounded model steps, maximum tool result and response bytes,
-// plus protocol overhead. Actual gateway cost is reconciled after completion.
-export const estimateHold = (m: ModelOption, requestBytes: number) =>
-    Math.max(
-        1,
-        Math.ceil(4 * ((requestBytes + 16_000 + 4 * 2048 * 4 + 16_000) * m.cacheWrite + 2048 * m.output) * 1_000_000),
-    );
+// Each provider step is covered separately. This includes the tool schemas and
+// instructions, plus any earlier results in this step's actual prompt.
+export const MAX_OUTPUT = 16_384;
+export const outputLimit = (m: ModelOption) =>
+    Math.min(MAX_OUTPUT, m.maxOutput ?? MAX_OUTPUT, Math.max(2048, Math.floor((m.contextWindow ?? 65536) / 2)));
+export const estimateHold = (m: ModelOption, promptBytes: number, output = outputLimit(m)) =>
+    Math.max(1, Math.ceil(((promptBytes + 24_000) * m.cacheWrite + output * m.output) * 1_000_000));

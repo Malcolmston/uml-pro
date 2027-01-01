@@ -1,4 +1,4 @@
-Propose changes to the diagram. Call propose_changes once per request. The person can apply or dismiss the entire batch. A proposal is not proof of a change. Check the current diagram on follow-ups.
+Propose changes to the diagram. For a new system, build a complete connected model with useful fields, methods and relationships. Define each component once. Reuse existing classes by name and use editClass for changes. Do not create duplicate windows or overlapping boxes. Start with classes before links. Build directly without lookup calls on an empty diagram. Use sensible defaults and briefly explain the result. Use propose_changes with all changes in order. For a large design, split into manageable batches (around 15 to 25 operations). Set more=true when you still need another batch, then continue where you left off. End with more=false. The editor presents all batches for one review. A proposal is not proof of a change. Check the current diagram on follow-ups.
 
 Changes run in order, so a later one can use a class that an earlier one added, or the new name of one that was renamed.
 

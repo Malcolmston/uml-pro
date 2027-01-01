@@ -56,7 +56,11 @@ const change = z.discriminatedUnion("action", [
     z.object({ action: z.literal("deleteNote"), id }),
     z.object({ action: z.literal("addHost"), name: id, language, classes: z.array(id).min(1) }),
 ]);
-export const proposal = z.object({ changes: z.array(change).min(1).max(50) }).strict();
+// Several provider calls may be needed, but the editor receives one atomic proposal.
+export const proposal = z.object({ changes: z.array(change).min(1).max(3000) }).strict();
+export const batch = proposal.extend({
+    more: z.boolean().optional().describe("True only if more diagram changes are needed in another batch"),
+});
 export const clarification = z
     .object({
         question: z.string().trim().min(1).max(600),

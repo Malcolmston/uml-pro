@@ -103,7 +103,7 @@ export function App({cloud}:{cloud:ProjectDocument}) {
                         onPick={link ? pick : undefined} picked={from} />
                 </div>
 
-                {isEmpty && (
+                {isEmpty && !isAsking && !open && (
                     <div className="editor-empty">
                         <div aria-hidden="true" className="editor-empty-symbol">◇</div>
                         <h2>Start your diagram</h2><p>Add a class or import existing source code.</p>
@@ -118,7 +118,7 @@ export function App({cloud}:{cloud:ProjectDocument}) {
                 )}
                 <footer className="editor-status"><span>{diagram.nodes.length} {diagram.nodes.length === 1 ? "class" : "classes"} · {diagram.links.length} {diagram.links.length === 1 ? "connection" : "connections"}</span><span>{listed?"Public gallery":"Cloud project"}</span></footer>
             </main>
-            <AssistantPanel onApply={replace} saved={{ diagram, offsets }} isOpen={isAsking} onClose={() => setIsAsking(false)} />
+            <AssistantPanel onApply={replace} saved={{ diagram, offsets }} isOpen={isAsking && !open} onClose={() => setIsAsking(false)} />
             </div>
 
             {open?.view === "edit" && (

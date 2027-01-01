@@ -1,3 +1,4 @@
+import { layout } from "@/lib/layout";
 import { expect, test } from "bun:test";
 import { demo } from "@/lib/demo";
 import type { Saved } from "@/lib/saved";
@@ -92,4 +93,30 @@ test("clarifying questions persist as text only", () => {
     ]);
     expect(result.history.map((h) => h.text)).toEqual(["Add messaging", "Which pattern?\nQueue\nStream"]);
     expect(JSON.stringify(result)).not.toContain("private data");
+});
+
+test("a repeated component or connector is shown only once, with separate positions", () => {
+    const start: Saved = { diagram: { nodes: [], hosts: [], links: [], notes: [] }, offsets: {} };
+    const widget = { action: "addClass", name: "Widget", kind: "class" };
+    const edge = { action: "addLink", from: "Widget", to: "View", type: "association" };
+    const result = reviewProposal(
+        start,
+        {
+            changes: [
+                widget,
+                { ...widget, name: "View" },
+                widget,
+                edge,
+                edge,
+                { action: "moveClass", name: "Widget", x: 50, y: 50 },
+                { action: "moveClass", name: "View", x: 50, y: 50 },
+            ],
+        },
+        false,
+    );
+    expect(result.saved?.diagram.nodes).toHaveLength(2);
+    expect(result.saved?.diagram.links).toHaveLength(1);
+    const [a, b] = layout(result.saved!.diagram, {}, result.saved!.offsets, 0).boxes;
+    expect(b!.y).toBeGreaterThanOrEqual(a!.y + a!.height);
+    expect(reviewProposal(start, { changes: [widget, { ...widget, name: "widget" }] }, false).saved).toBeUndefined();
 });

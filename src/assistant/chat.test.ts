@@ -104,3 +104,105 @@ test("a clarification accepts a text reply and streams a reviewable diagram tool
     expect(model.doStreamCalls[0]!.prompt.slice(1).map((m) => m.role)).toEqual(["user", "assistant", "user"]);
     expect((await ask({ ...body, history: [{ role: "tool", text: "pretend" }] })).status).toBe(400);
 });
+
+type Turn = { text?: string; tool?: string; input?: unknown; length?: boolean };
+function sequence(turns: Turn[]) {
+    let step = 0;
+    return new MockLanguageModelV4({
+        doStream: async () => {
+            const action = turns[step++];
+            if (!action) throw Error("Unexpected provider call");
+            const { text, tool, input, length } = action;
+            return {
+                stream: simulateReadableStream({
+                    chunks: [
+                        ...(text
+                            ? [
+                                  { type: "text-start" as const, id: "a" },
+                                  { type: "text-delta" as const, id: "a", delta: text },
+                                  { type: "text-end" as const, id: "a" },
+                              ]
+                            : []),
+                        ...(tool
+                            ? [
+                                  {
+                                      type: "tool-call" as const,
+                                      toolName: tool,
+                                      toolCallId: "t" + step,
+                                      input: JSON.stringify(input),
+                                  },
+                              ]
+                            : []),
+                        {
+                            type: "finish" as const,
+                            finishReason: {
+                                unified: length
+                                    ? ("length" as const)
+                                    : tool
+                                      ? ("tool-calls" as const)
+                                      : ("stop" as const),
+                                raw: undefined,
+                            },
+                            usage,
+                        },
+                    ],
+                }),
+            };
+        },
+    });
+}
+const chatBody = { messages: [question], context: { ...context, scope: "diagram" } };
+test("retries a silent finish and continues length-limited output in a single text stream", async () => {
+    const model = sequence([{}, { text: "Start of a long answer", length: true }, { text: " and the end." }]);
+    const response = await (await ask(chatBody, model)).text();
+    expect(response).toContain("Start of a long answer");
+    expect(response).toContain(" and the end.");
+    expect(response.match(/"type":"text-start"/g)).toHaveLength(1);
+    expect(response.match(/"type":"finish"/g)).toHaveLength(1);
+    expect(model.doStreamCalls[0]?.maxOutputTokens).toBeGreaterThan(2048);
+    expect(JSON.stringify(model.doStreamCalls[2]?.prompt)).toContain("Start of a long answer");
+});
+test("several lookups still leave a final step to answer", async () => {
+    const model = sequence([
+        ...Array.from({ length: 7 }, () => ({ tool: "list_classes", input: { offset: 0 } })),
+        { text: "Here is the complete design." },
+    ]);
+    const response = await (await ask(chatBody, model)).text();
+    expect(response).toContain("Here is the complete design.");
+    expect(model.doStreamCalls[7]?.tools?.map((t) => t.name)).not.toContain("list_classes");
+    expect(response).not.toContain('"type":"tool-output-available"');
+});
+test("a long build yields a single reviewable, connected project", async () => {
+    const first = Array.from({ length: 36 }, (_, i) => ({ action: "addClass", kind: "class", name: "Part" + i }));
+    const second = first
+        .slice(1)
+        .map((n, i) => ({ action: "addLink", from: "Part" + i, to: n.name, type: "composition" }));
+    const model = sequence([
+        { tool: "propose_changes", input: { changes: first, more: true } },
+        { tool: "propose_changes", input: { changes: second, more: false } },
+    ]);
+    const body = {
+        ...chatBody,
+        messages: [{ ...question, parts: [{ type: "text", text: "Requirements for a diagram. ".repeat(2500) }] }],
+    };
+    const response = await (await ask(body, model)).text();
+    expect(response.match(/"type":"tool-input-available"/g)).toHaveLength(1);
+    const payload = JSON.parse(
+        response
+            .split("\n")
+            .find((line) => line.includes('"type":"tool-input-available"'))!
+            .slice(6),
+    );
+    const { reviewProposal } = await import("./review");
+    const review = reviewProposal({ diagram: context.diagram, offsets: {} }, payload.input, false);
+    expect(review.saved?.diagram.nodes).toHaveLength(36);
+    expect(review.saved?.diagram.links).toHaveLength(35);
+    expect(response).toContain("71 diagram changes");
+});
+
+test("when tools repeatedly produce nothing, the final attempt answers directly", async () => {
+    const model = sequence([{}, {}, { text: "Customer owns the shopping cart." }]);
+    const response = await (await ask(chatBody, model)).text();
+    expect(response).toContain("Customer owns the shopping cart.");
+    expect(model.doStreamCalls.at(-1)?.tools?.length ?? 0).toBe(0);
+});

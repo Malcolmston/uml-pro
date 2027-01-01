@@ -3,7 +3,6 @@ import { faChevronDown, faCheck } from "@awesome.me/kit-ab2f5093a4/icons/classic
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { modelFamily } from "@/billing/selection";
 import type { BillingStatus, ModelOption } from "@/billing/plans";
-import { Dialog } from "./Dialog";
 import { Input } from "./ui/input";
 
 const rate = (price: number) =>
@@ -19,13 +18,16 @@ export function ModelPicker({
     model,
     onSelect,
     busy,
+    open,
+    setOpen,
 }: {
     billing: BillingStatus;
     model?: ModelOption;
     onSelect: (id: string) => void;
     busy: boolean;
+    open: boolean;
+    setOpen: (value: boolean) => void;
 }) {
-    const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");
     const groups = new Map<string, ModelOption[]>();
     if (open) {
@@ -48,22 +50,39 @@ export function ModelPicker({
     );
     return (
         <>
-            <button
-                type="button"
-                aria-label={`Choose AI model, ${model?.name ?? "none available"}`}
-                aria-haspopup="dialog"
-                className="inline-flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold hover:bg-violet-50"
-                disabled={busy}
-                onClick={() => {
-                    setSearch("");
-                    setOpen(true);
-                }}
-            >
-                <span className="truncate">{model?.name ?? "No models"}</span>
-                <FontAwesomeIcon icon={faChevronDown} className="text-[10px] text-slate-500" />
-            </button>
+            {!open && (
+                <button
+                    type="button"
+                    aria-label={`Choose AI model, ${model?.name ?? "none available"}`}
+                    aria-expanded={open}
+                    className="inline-flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold hover:bg-violet-50"
+                    disabled={busy}
+                    onClick={() => {
+                        setSearch("");
+                        setOpen(!open);
+                    }}
+                >
+                    <span className="truncate">{model?.name ?? "No models"}</span>
+                    <FontAwesomeIcon icon={faChevronDown} className="text-[10px] text-slate-500" />
+                </button>
+            )}
             {open && (
-                <Dialog title="Choose a model" onClose={() => setOpen(false)}>
+                <section
+                    aria-label="Choose a model"
+                    className="absolute inset-0 z-10 flex flex-col bg-white p-4"
+                    onKeyDown={(e) => {
+                        if (e.key === "Escape") setOpen(false);
+                    }}
+                >
+                    <div className="mb-3 flex items-center justify-between">
+                        <h3 className="font-semibold">Choose a model</h3>
+                        <button
+                            className="rounded-lg px-2 py-1 text-sm text-violet-700 hover:bg-violet-50"
+                            onClick={() => setOpen(false)}
+                        >
+                            Back to chat
+                        </button>
+                    </div>
                     <Input
                         type="search"
                         aria-label="Search models"
@@ -75,7 +94,7 @@ export function ModelPicker({
                     <p className="my-3 text-xs text-slate-600">
                         {billing.plan ? "Pro" : "Free · Economy models"} · Input and output rates per million tokens
                     </p>
-                    <div key={search} className="max-h-[54dvh] overflow-y-auto overscroll-contain">
+                    <div key={search} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                         {!groups.size && <p className="p-4 text-sm">No matching models on this plan.</p>}
                         {ordered.map((family) => (
                             <section key={family} aria-label={family}>
@@ -114,7 +133,7 @@ export function ModelPicker({
                             </section>
                         ))}
                     </div>
-                </Dialog>
+                </section>
             )}
         </>
     );

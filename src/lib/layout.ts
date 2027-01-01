@@ -35,13 +35,15 @@ const frameKeys = (n: UmlNode) => [hostKey(n), packageKey(n)].filter(Boolean);
 
 // after an edit, positions follow what was renamed, and those of deleted things are forgotten
 export function carryOffsets(before: Diagram, after: Diagram, offsets: Offsets, renamed?: { from: string; to: string }): Offsets {
+    if (!Object.keys(offsets).length) return offsets;
     const keysOf = (n: UmlNode) => [n.id, hostKey(n), packageKey(n)];
     const old = new Set(before.nodes.flatMap(keysOf));
     const now = new Set(after.nodes.flatMap(keysOf));
     const kept: Offsets = {};
+    const byId = new Map(after.nodes.map((n) => [n.id, n]));
     for (const node of before.nodes) {
         const id = node.id === renamed?.from ? renamed.to : node.id;
-        const next = after.nodes.find((n) => n.id === id);
+        const next = byId.get(id);
         keysOf(node).forEach((key, i) => {
             const to = now.has(key) ? key : next && keysOf(next)[i];
             if (to && offsets[key] && (to === key || !old.has(to))) kept[to] = offsets[key];

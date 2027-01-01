@@ -33,7 +33,7 @@ for (const [name, entry] of Object.entries(functions)) {
   if (!result.success) throw new Error("Failed to build " + name);
   await rm(instrumented);
   await Bun.write(`${fn}/.vc-config.json`, JSON.stringify({
-    runtime: "nodejs24.x", handler: "index.mjs", launcherType: "Nodejs", supportsResponseStreaming: true, maxDuration: 120,
+    runtime: "nodejs24.x", handler: "index.mjs", launcherType: "Nodejs", supportsResponseStreaming: true, maxDuration: name === "api/chat" ? 300 : 120,
   }));
 }
 for (const page of protectedPages) await rm(`${out}/${page}-entry.ts`);

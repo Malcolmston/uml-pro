@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { pool } from "../accounts/server";
 import { allowance, freePeriod, type Plan, type ChangeQuote } from "./plans";
 import { preferredModel } from "./selection";
-import { estimateHold, modelsFor } from "./models";
+import { estimateHold, modelsFor, outputLimit } from "./models";
 export async function transaction<T>(fn: (db: PoolClient) => Promise<T>) {
     const db = await pool.connect();
     try {
@@ -83,14 +83,18 @@ export async function reserve(id: string, modelId: string | undefined, requestBy
         ? models.find((m) => m.id === modelId)
         : preferredModel(models, current.plan);
     if (!model) return { error: "This model is not available on your plan.", status: 403 } as const;
-    const hold = estimateHold(model, requestBytes);
+
     return transaction(async (db) => {
         const p = await period(db, id);
         if (p.paymentReviewRequired)
             return { error: "AI billing requires review. Contact support.", status: 402 } as const;
         if (p.changing) return { error: "Plan change in progress. Retry shortly.", status: 409 } as const;
         if (p.plan !== current.plan) return { error: "Your plan changed. Retry.", status: 409 } as const;
-        if (p.allowance - p.spent - p.reserved < hold)
+        const remaining = p.allowance - p.spent - p.reserved;
+        const inputHold = estimateHold(model, requestBytes, 0);
+        const maxOutputTokens = Math.min(outputLimit(model), Math.floor((remaining - inputHold) / (model.output * 1_000_000)));
+        const hold = estimateHold(model, requestBytes, maxOutputTokens);
+        if (maxOutputTokens < 1024 || remaining < hold)
             return { error: "Insufficient AI credits for this request.", status: 402 } as const;
         const usageId = randomUUID();
         await db.query("UPDATE uml_ai_period SET reserved=reserved+$3 WHERE user_id=$1 AND period_key=$2", [
@@ -105,7 +109,7 @@ export async function reserve(id: string, modelId: string | undefined, requestBy
             model.id,
             hold,
         ]);
-        return { usageId, model, hold } as const;
+        return { usageId, model, hold, maxOutputTokens } as const;
     });
 }
 export async function settle(usageId: string, cost: number) {
