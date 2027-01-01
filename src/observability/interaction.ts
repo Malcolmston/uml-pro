@@ -74,7 +74,7 @@ export function observeInteractions() {
         "click",
         (e) => {
             const el = e.target instanceof Element ? e.target.closest(selector) : null;
-            if (!el || el.matches(":disabled,[aria-disabled=true]")) return;
+            if (!el || el.matches(":disabled,[aria-disabled=true],[data-track-open]")) return;
             const kind =
                 el.getAttribute("role") ??
                 (el.matches("a") ? "link" : el.matches("input") ? el.getAttribute("type")! : el.localName);

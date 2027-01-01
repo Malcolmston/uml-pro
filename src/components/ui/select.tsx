@@ -1,4 +1,5 @@
 import { Children, isValidElement, useState, type ComponentProps, type ReactNode } from "react";
+import { controlName } from "@/observability/activity";
 import { track } from "@/observability/interaction";
 import * as Select from "@radix-ui/react-select";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,13 @@ export function Choice({ value, onValueChange, children, className, disabled, ..
     return (
         <Select.Root
             value={"v:" + value}
+            onOpenChange={(open) => {
+                // Radix can open on pointerdown or keyboard without firing click.
+                if (open) track("ui.press", {
+                    "ui.area": "menu",
+                    "ui.control": controlName(props["aria-label"] ?? "", "combobox"),
+                });
+            }}
             onValueChange={(v) => {
                 track("ui.select", { "ui.area": "menu", "ui.control": "option" });
                 onValueChange(v.slice(2));
@@ -54,6 +62,7 @@ export function Choice({ value, onValueChange, children, className, disabled, ..
             disabled={disabled}
         >
             <Select.Trigger
+                data-track-open=""
                 {...props}
                 ref={(el) => {
                     if (el) setContainer(el.closest("dialog"));

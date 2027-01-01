@@ -1,8 +1,13 @@
+import { config as configureValidation } from "zod/v4/core";
 import { cleanLog } from "./activity";
 import { observeInteractions, currentActor } from "./interaction";
 import * as Sentry from "@sentry/react";
 import type { ReactNode } from "react";
 import { privateDataCollection, safeEnvironment, safeRelease, safeRoute, scrubEvent, scrubSpan } from "./privacy";
+
+// Run before browser schemas are constructed. Zod's default JIT probe uses
+// new Function even on a page that never parses user input.
+configureValidation({ jitless: true });
 
 type BrowserConfig = { dsn: string; environment: string; release?: string; sampleRate: number };
 declare const __UML_MONITORING_CONFIG__: BrowserConfig;
