@@ -278,21 +278,6 @@ function Conversation({
                         </div>
                     ),
                 )}
-                {status === "ready" &&
-                    messages.at(-1)?.role === "assistant" &&
-                    !messages
-                        .at(-1)
-                        ?.parts.some(
-                            (p) =>
-                                (p.type === "text" && p.text.trim()) ||
-                                p.type === "tool-ask_question" ||
-                                p.type === "tool-propose_changes" ||
-                                ("state" in p && p.state === "output-error"),
-                        ) && (
-                        <p role="status" className="text-sm text-slate-600">
-                            The model stopped before answering. Try a smaller request or another model.
-                        </p>
-                    )}
                 {isBusy && (
                     <p role="status" className="text-sm text-muted-foreground">
                         Thinking…
